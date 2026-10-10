@@ -1,98 +1,160 @@
 # Small-1 offline runbook
 
-Packaging checks do not qualify the installation, update, or rollback commands below. Those lifecycle paths still require separate end-to-end acceptance before use on a site.
+This release serves one RocksDB node. Its v2 archive has the fixed `kun-release` root and `topology=small-1`; v1 archives and Small-2 packages are not accepted. A compatible update keeps the database. A rollback changes the NixOS generation and leaves writes made after the update in the database.
 
-The archive SHA-256 is authenticated by the trusted delivery channel; it is not a publisher signature. The cache public key and SSH host key are independently trusted inputs. Keep the cache private key outside the repository, Nix store, archive, and logs.
+The archive SHA-256 must arrive through an authenticated delivery channel. The independent cache public key and SSH host key must be authenticated separately. Keep the cache signing key outside the repository, Nix store, archive, and logs. This runbook is for an approved target; the local VM test does not authorize a production installation.
 
-Build from any directory:
+## Build and verify
+
+On the build host:
 
 ```sh
 tools=$(nix build --no-link --print-out-paths path:/path/to/kun-deployment#deployment-tools)
-"$tools/bin/deployment-ops" build --flake path:/path/to/kun-deployment --cache-signing-key /secure/cache.sec --cache-public-key /secure/cache.pub --output /delivery/kun-small-1.tar.gz --digest-output /delivery/kun-small-1.tar.gz.sha256 --bootstrap-output /delivery/deployment-bootstrap
+"$tools/bin/deployment-ops" build --flake path:/path/to/kun-deployment \
+  --cache-signing-key /secure/cache.sec --cache-public-key /secure/cache.pub \
+  --output /delivery/kun-release.tar.gz \
+  --digest-output /delivery/kun-release.tar.gz.sha256 \
+  --bootstrap-output /delivery/deployment-bootstrap
 ```
 
-The three output paths must be distinct regular-file paths. A successful build has validated the archive shape, copied archive digest, and bootstrap before removing its private staging directory. The signing key is external input and is never copied into those outputs. A failed build prints and retains its owned non-secret staging path for diagnosis.
+The outputs must be distinct regular files. Build validates the archive shape, hashes all payloads, checks Nix closure content and signatures, and retains nonsecret staging on failure. The package contains the system, disko script, patched nixos-anywhere, kexec image, and build/verify tools. It has no install, update, rollback, recovery, or target operation CLI.
 
-## Packaging checks
-
-Two gates are required against the same source candidate:
+On a prepared x86_64 Linux controller with Nix, Bash, coreutils, tar, gzip, OpenSSH, awk (for example, GNU gawk), and cmp (GNU diffutils), import from the delivered archive. cmp is not part of coreutils. Check awk and cmp in the controller's actual Bash PATH before bootstrap; do not rely on tools available only inside a development shell or the deployment-tools wrapper. Python is supplied in the verified tools closure; it need not be installed beforehand. Invoke Bash explicitly because the script's Nix store shebang may not exist yet:
 
 ```sh
-nix build --no-link path:.#checks.x86_64-linux.release-contract
-nix build --no-link --print-out-paths path:.#g2-test-image
-```
-
-The first command checks fixed inputs and packaged tools; it does not run G2. The second builds a BIOS-bootable QCOW2 test disk, not a site release or a controller installer. After verifying the image hash and disk ownership, import it into the explicitly authorized PVE test VM with 2 CPUs, 4 GiB RAM, QEMU guest agent enabled, and no network interface. Existing VM data must be approved for destruction before replacement. Do not change the PVE host network or other VMs.
-
-Run `/run/current-system/sw/bin/deployment-g2-check` through `qm guest exec` in that VM. Require the guest process to finish with exit code zero, then retrieve `/var/lib/deployment-g2/result.json` and `tests.log` without truncation. A successful outer SSH or `qm` command alone is not a test PASS. Retain the image hash, VM identity, source/tool store paths, complete log, and guest exit code. Keep the test disk for inspection; runtime signing keys are generated and removed by the tests.
-
-The VM runs the same tests as the local focused command:
-
-```sh
-nix develop path:. --command python3 -B -m unittest discover -s tests -p 'test_packaging*.py' -v
-```
-
-The devShell and test image provide the pinned `KUN_TEST_NIXPKGS` and actual `KUN_TEST_TOOLS` paths. Fixture inputs and outputs are prepared before the VM boots; the guest needs neither network access nor the developer's KUN checkout. Native trust checks and imports into fresh isolated stores still run inside the guest. Fixture results do not replace building and verifying a real Small-1 release archive.
-
-## Bootstrap and lifecycle commands
-
-Transfer the archive, digest, and bootstrap over the authenticated delivery channel. On the prepared x86_64 Linux control host with Nix, Bash, coreutils, tar, gzip, and OpenSSH, run the external bootstrap with the host's Bash; the host does not need deployment tools or Python preinstalled. Use the explicit `bash` invocation because the packaged script's shebang refers to a Nix store interpreter that may not exist before import:
-
-```sh
-bash /delivery/deployment-bootstrap /delivery/kun-small-1.tar.gz /delivery/kun-small-1.tar.gz.sha256 /secure/cache.pub
-```
-
-Bootstrap checks the whole archive SHA-256 before extraction or packaged execution, rejects abnormal nodes and path escapes, verifies the independently trusted native Nix cache signatures and content, imports every recorded closure, and runs the imported packaged verifier. After it succeeds, extract the already validated archive into an operator-owned directory for the subsequent command and use the imported tool root recorded in `store-roots`. `known_hosts` must be provisioned from an authenticated host key, never fresh `ssh-keyscan` output. Installation checks node identity, stable disk serial, and size before invoking the patched installer:
-
-```sh
+for required_command in awk cmp; do
+  if ! command -v "$required_command" >/dev/null 2>&1; then
+    printf 'STOP: required controller command is unavailable: %s\n' \
+      "$required_command" >&2
+    exit 1
+  fi
+done
+bash /delivery/deployment-bootstrap /delivery/kun-release.tar.gz \
+  /delivery/kun-release.tar.gz.sha256 /secure/cache.pub
 mkdir -m 0700 /delivery/unpacked
-tar --no-same-owner --no-same-permissions -xzf /delivery/kun-small-1.tar.gz -C /delivery/unpacked
-tools=/nix/store/REPLACE-WITH-STORE-ROOTS-TOOLS-PATH
-"$tools/bin/deployment-ops" install --bundle /delivery/unpacked/kun-small-1 --cache-public-key /secure/cache.pub --known-hosts /secure/known_hosts --identity-file /secure/install_key --host 192.0.2.10
+tar --no-same-owner --no-same-permissions -xzf /delivery/kun-release.tar.gz -C /delivery/unpacked
+bundle=/delivery/unpacked/kun-release
+awk -F '\t' '{ print $1, $2 }' "$bundle/store-roots"
+tools=$(awk -F '\t' '$1 == "tools" { print $2 }' "$bundle/store-roots")
+system=$(awk -F '\t' '$1 == "system" { print $2 }' "$bundle/store-roots")
+disko=$(awk -F '\t' '$1 == "disko" { print $2 }' "$bundle/store-roots")
+installer=$(awk -F '\t' '$1 == "installer" { print $2 }' "$bundle/store-roots")
+"$tools/bin/deployment-ops" verify --bundle "$bundle" --cache-public-key /secure/cache.pub
 ```
 
-The target must start with `/etc/kun-deployment-target` matching the inventory identity and a separately authenticated SSH host key. Installation uses the packaged system and disko store paths, a local kexec image, and copied SSH host keys. It does not evaluate a flake or fetch dependencies on site. The first installed boot keeps business traffic isolated until the controller confirms the running program, readiness, system profile, and next boot entry and writes the installation record. Repeating `install` on an installed target is rejected before the installer runs.
+Bootstrap checks the archive digest before extraction or packaged code execution. It rejects abnormal tar members, verifies the signed Nix cache recursively, imports the closure, and runs the packaged verifier. The verifier checks the five `store-roots` roles against `manifest.json`; the installer uses the extracted `kexec.tar.gz` from the verified kexec root. Rerun the verify command before each use of an unpacked bundle. Keep the original archive and digest for provenance. If any check fails, stop.
 
-Host keys authenticate the server; an authorized login public key permits the controller to log in. The pinned kexec image collects root login keys from `/root/.ssh/authorized_keys`, `/root/.ssh/authorized_keys2`, and `/etc/ssh/authorized_keys.d/root`. Provision the installation identity's public key in one of those locations before installation. A custom `AuthorizedKeysFile` can allow the initial login without making that key available after kexec. The installer uses `BatchMode=yes` and does not prompt for a password; keep strict host-key verification enabled when diagnosing a failed reconnection.
+## First installation
 
-Use the same target arguments with `update` or `rollback`. The supplied bundle selects the destination release; rollback requires the old bundle, not the currently installed one. Both commands require matching schema, OST, database, infrastructure, disk, network, and maintenance material. Missing compatibility fields are not treated as compatible.
-
-Each target modification holds a local lock, persists an operation record, and verifies HTTP 503 for business traffic before switching. `/status`, `/status.json`, their resources, and SSH remain available. Success requires an explicit controller acknowledgement before committing the installed record and removing isolation. The previous release record and Nix root remain available. Database state is never rolled back or cleared.
-
-A deterministic activation failure can restore the previous program and boot profile while the controller remains connected; the original command still reports failure. A controller disconnect, uncertain timeout, or target power loss leaves persistent isolation. New updates cannot overwrite the unfinished operation. After checking the recorded target and old/new systems, supply the matching old bundle:
+Before opening SSH, obtain the target's ED25519 host public key through an authenticated channel and put it in `/secure/known_hosts` for the exact target address. Confirm `/secure/install_key` is the approved login key. Create private aliases without spaces: nixos-anywhere and Nix join SSH options into a string, so a path containing spaces can silently break host-key verification.
 
 ```sh
-"$tools/bin/deployment-ops" rollback --recover --bundle /delivery/old/kun-small-1 --cache-public-key /secure/cache.pub --known-hosts /secure/known_hosts --identity-file /secure/install_key --host 192.0.2.10
+ssh_dir=$(mktemp -d /tmp/kun-ssh.XXXXXXXX)
+ln -s /secure/install_key "$ssh_dir/identity"
+ln -s /secure/known_hosts "$ssh_dir/known_hosts"
+ssh_opts=(-F /dev/null -o BatchMode=yes -o IdentitiesOnly=yes \
+  -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null \
+  -o UpdateHostKeys=no -o "UserKnownHostsFile=$ssh_dir/known_hosts" \
+  -i "$ssh_dir/identity")
+ssh "${ssh_opts[@]}" root@192.0.2.10 true
 ```
 
-Recovery rechecks the unfinished record and actual system/profile before restoring the old software. It does not restore old database contents. Do not delete the maintenance record or marker to bypass a failed recovery check.
-
-## Local lifecycle acceptance
-
-The native NixOS test driver is built separately from its runtime test. `nix flake check` checks the driver build and static contracts; it does not claim G3–G5 runtime acceptance. The standalone test uses an offline controller VM and a target with separate bootstrap media and a blank production disk. Delivery files are on read-only virtual media; neither VM mounts the host store or source checkout. PVE G2 artifacts are not changed by this test.
-
-From this candidate, with local KVM available and at least 80 GiB free on the chosen runtime filesystem:
+Compare `manifest.json` to the approved target, including `site`, `node.name`, `node.targetIdentity`, `network.address`, `ssh.user`, `ssh.port`, `disk.stablePath`, `disk.serial`, and `disk.minimumBytes`. Confirm the preflight below succeeds before running the installer. It checks the exact target identity, stable block device, serial, capacity, absence of the installed site marker, partitions, and disk signatures. This example uses the `test-small-1` inventory values; substitute only values from an approved manifest. A failed or uncertain check means no install.
 
 ```sh
-nix develop path:. --command python3 -B -m unittest discover -s tests -p 'test_operations*.py' -v
-driver=$(nix build --no-link --print-out-paths path:.#small-1-lifecycle-driver)
-nix develop path:. --command python3 -B tests/prepare-lifecycle.py --output /private/new-lifecycle-directory
-runtime=/private/new-lifecycle-directory
-run_dir=$(mktemp -d /private/d001vm.XXXXXX)
-(
-  cd "$run_dir"
-  XDG_RUNTIME_DIR="$run_dir" KUN_LIFECYCLE_DIR="$runtime" \
-    "$driver/bin/nixos-test-driver" --keep-machine-state -o "$run_dir" \
-    > "$run_dir/driver.log" 2>&1
+ssh "${ssh_opts[@]}" root@192.0.2.10 'sh -s' <<'SH'
+set -eu
+target_identity=$(cat /etc/kun-deployment-target)
+test "$target_identity" = kun-small-1-blank-vm
+test ! -e /etc/kun-deployment/site.json
+disk=/dev/disk/by-id/virtio-kun-small-1
+test -b "$disk"
+disk_serial=$(udevadm info --query=property --property=ID_SERIAL --value "$disk")
+test "$disk_serial" = kun-small-1
+disk_bytes=$(blockdev --getsize64 "$disk")
+test "$disk_bytes" -ge 17179869184
+disk_names=$(lsblk -nrpo NAME "$disk")
+test -n "$disk_names"
+test "$(printf '%s\n' "$disk_names" | wc -l)" -eq 1
+signatures=$(wipefs -n "$disk")
+test -z "$signatures"
+SH
+```
+
+Set these paths to the exact values in `store-roots`, after verifying the bundle again. The installer uses only the packaged system, disko script and kexec image. Keep the controller's first SSH check and all installer SSH options strict. `--copy-host-keys` preserves the authenticated target host key across kexec and first boot. Ensure the installation login public key is present in a kexec-readable root authorized-keys location, such as `/etc/ssh/authorized_keys.d/root`.
+
+```sh
+TMPDIR="$ssh_dir" "$installer/bin/nixos-anywhere" \
+  --store-paths "$disko" "$system" --kexec "$bundle/kexec.tar.gz" \
+  --build-on local --no-substitute-on-destination --copy-host-keys \
+  -i "$ssh_dir/identity" --ssh-port 22 \
+  --ssh-option "UserKnownHostsFile=$ssh_dir/known_hosts" \
+  --ssh-option GlobalKnownHostsFile=/dev/null \
+  --ssh-option StrictHostKeyChecking=yes --ssh-option UpdateHostKeys=no \
+  --ssh-option BatchMode=yes root@192.0.2.10
+```
+
+After the installed boot, authenticate SSH again. Require `/etc/kun-deployment/release.json` to match the file generated in the verified `$system` root; the archive's `manifest.json` also contains package-only fields. This check rejects missing or empty files and any SSH, read, or comparison failure:
+
+```sh
+expected_release=${system:-}/etc/kun-deployment/release.json
+if [ -z "${system:-}" ] || [ ! -s "$expected_release" ]; then
+  echo 'STOP: verified system release metadata is missing or empty' >&2
+  exit 1
+fi
+if ! (
+  set -o pipefail
+  ssh "${ssh_opts[@]}" root@192.0.2.10 \
+    'test -s /etc/kun-deployment/release.json && cat /etc/kun-deployment/release.json' |
+    cmp -s "$expected_release" -
+); then
+  echo 'STOP: installed release metadata check failed' >&2
+  exit 1
+fi
+```
+
+Compare `site`, `node`, and `targetIdentity` in `/etc/kun-deployment/site.json` with the manifest's `site`, `node.name`, and `node.targetIdentity`, and check its business address and ports against the approved inventory. Require both `readlink -f /run/current-system` and `readlink -f /nix/var/nix/profiles/system` to equal `$system`. Check `systemctl is-active kun.service kun-surrealdb.service`, `/health/ready`, the public status page, and a real business request before admitting upstream traffic. Any missing or empty result, failed SSH/read, or mismatch is STOP; keep upstream isolated. Do not rerun installation against a disk whose state is unknown.
+
+## Compatible update and rollback
+
+Before each switch, verify the destination bundle and compare its `compatibility` object exactly to the currently running package's manifest. This includes schema, `mod::ost`, database engine and RocksDB backend, infrastructure, host module hashes, disk, and network. The installed system and profile must match the recorded current bundle. Confirm the destination system is the verified `system` root in its package. A missing or different compatibility field blocks this procedure.
+
+Arrange an upstream maintenance window and keep business traffic isolated throughout copy, switch, health checks, and business validation. The VM test models this using a controller firewall rule; a site operator uses the site's actual upstream control. The target SSH and status paths remain reachable. From a controller that has imported the destination package, set `system` to its verified system root and `key` to the trusted cache public key. The Python binary below is the one in the verified tools closure; it only percent-encodes the Nix SSH store URL.
+
+```sh
+key=$(cat /secure/cache.pub)
+uri=$("$tools/bin/python3" - "$key" <<'PY'
+import sys, urllib.parse
+query = urllib.parse.urlencode({
+    "remote-store": "local",
+    "remote-program": "nix-daemon --option require-sigs true --option trusted-public-keys " + sys.argv[1],
+}, quote_via=urllib.parse.quote)
+print("ssh-ng://root@192.0.2.10?" + query)
+PY
 )
+NIX_SSHOPTS="${ssh_opts[*]}" nix copy --to "$uri" "$system"
+ssh "${ssh_opts[@]}" root@192.0.2.10 \
+  "test -x '$system/bin/switch-to-configuration'"
+ssh "${ssh_opts[@]}" root@192.0.2.10 \
+  "nix-env -p /nix/var/nix/profiles/system --set '$system' && '$system/bin/switch-to-configuration' switch"
 ```
 
-The preparation script requires the pinned KUN checkout at `/home/zky/project/kun`. It captures one immutable source snapshot, uses the existing application build recipe for both fixture revisions, and calls the real release builder twice. Runtime signing keys are removed when preparation exits. SSH keys and VM disks stay private; retain logs and package hashes, and remove the temporary credentials after the test. Never publish a test disk containing host keys.
+The `system` path must match the signed Nix store root, with no shell metacharacters. The target check confirms that system's switch script is available before profile selection. Nix's receiving daemon is scoped to this connection with `require-sigs true` and the authenticated public key; do not disable signature or host-key checks. Check the command's original exit status, both system/profile symlinks, selected generation, service readiness, status, and a real business request. Only then lift upstream isolation. For rollback, verify and select the previous complete bundle and repeat the same native copy/profile/switch sequence. Rollback does **not** restore older database contents; verify records written before and after the update still exist.
 
-Use an existing private parent for the short run directory. The driver stores VM state and network sockets under `XDG_RUNTIME_DIR`; `-o` alone does not isolate them. Set that variable only for this process, not globally, and retain the subshell exit code. The controller boots its disk through UEFI and systemd-boot, without a host-store mount or direct host-kernel boot.
+If SSH disconnects, a switch fails, or the target state is uncertain, keep upstream isolation. Do not automatically retry, remove isolation, roll back, or erase data. Inspect the running system, system profile, boot generation, Nix store paths, services, and database state locally; decide the next command with an approved operator. There is no maintenance record to delete.
 
-For an approved continuation, reuse the recorded archives and read-only media after checking their hashes, source mapping, and target disk state. Do not repeat preparation or unchanged passing tests merely because the driver changed. If the target never started, its recorded blank disk can be reused; otherwise follow the recorded scenario state or stop. Always use a new controller run directory, not a failed controller disk. Test media can contain required private-key copies even after loose key files have been removed; keep the media private.
+## Incompatible update or disaster recovery
 
-A change to the packaged deployment tools requires new release archives and affected verification against their recorded tool roots. Retain older PASS results with their original input identities; they do not qualify the new archives. Changes confined to the test driver do not by themselves invalidate product packages.
+This is a separate approved outage. Keep upstream isolated and stop the application and database. Identify the exact RocksDB data directory from the running module (`/var/lib/kun-surrealdb/data`), confirm the target and any required evidence or backup retention, and verify both services are stopped. Only then may an authorized operator remove that directory and rebuild an empty database by starting the target generation's SurrealDB, module initialization, and KUN services. Verify readiness and real business behavior before restoring traffic. Do not use this destructive path for a compatible update or rollback. Small-2's two-node clear-and-rebuild procedure belongs to its later plan.
 
-Require exit code zero plus `lifecycle-result.json` and the full driver log. A driver build, a partial scenario log, or fixture-only tests are not a complete lifecycle PASS. Retain old/new package hashes and software/system identities with the evidence.
+## Local gates
+
+From one exact candidate, run `nix flake check path:.`, the `release-contract` check, Python tests, nixfmt and shellcheck. Build `g2-test-image`, then run its same image without a NIC in a fresh private directory:
+
+```sh
+image=$(nix build --no-link --print-out-paths path:.#g2-test-image)
+run_dir=$(mktemp -d /home/zky/.cache/codex-shell/deployment-002-vm/run.XXXXXXXX)
+nix develop path:. --command bash tests/run-g2-local.sh "$image/nixos.qcow2" "$run_dir"
+```
+
+Require runner exit zero, `G2_GUEST_EXIT=0`, guest result `exitCode=0`, the full serial log, and the image hash. A built image or QEMU exit alone is not a pass. Preserve disks and logs privately. Then prepare two real signed packages, build the lifecycle driver, and run it in a new driver directory with `XDG_RUNTIME_DIR` and `KUN_LIFECYCLE_DIR` set only for that process. Require driver exit zero, a complete log, and `lifecycle-result.json` with both archive hashes and system paths. These VM tests require local KVM, 80 GiB free on the runtime filesystem, no VM network interface, and no host store/source mount.

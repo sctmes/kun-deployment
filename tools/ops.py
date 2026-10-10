@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Build and operate one fail-closed Small-1 offline release."""
-import argparse, hashlib, json, os, pathlib, re, shutil, stat, subprocess, sys, tarfile, tempfile, time, urllib.parse
+"""Build and verify a signed Small-1 offline release."""
+import argparse, hashlib, json, os, pathlib, re, shutil, stat, subprocess, sys, tarfile, tempfile, urllib.parse
 
 class Error(RuntimeError): pass
 def run(argv, *, capture=False, input=None, env=None):
@@ -72,9 +72,10 @@ def build(a):
         if len(build_outputs)!=1: raise Error(f"{role} build did not produce exactly one output")
         roots[role]=build_outputs[0]
     metadata=json.loads(run(["nix","eval","--json",f"{flake_base(a.flake)}#deploymentManifests.test-small-1"],capture=True))
+    if metadata.get("schemaVersion") != 2 or metadata.get("topology") != "small-1": raise Error("release manifest must be Small-1 v2")
     staging=pathlib.Path(tempfile.mkdtemp(prefix="kun-release."))
     try:
-        root=staging/"kun-small-1"; cache=root/"cache"; root.mkdir(); cache.mkdir()
+        root=staging/"kun-release"; cache=root/"cache"; root.mkdir(); cache.mkdir()
         run(["nix","copy","--to",file_cache_uri(cache,key),*roots.values()])
         (root/"store-roots").write_text("".join(f"{role}\t{roots[role]}\n" for role in ROLES),encoding="utf-8")
         (root/"cache-public-key").write_text(public+"\n",encoding="utf-8")
@@ -89,7 +90,7 @@ def build(a):
         dump(root/"manifest.json",metadata)
         safe_bundle(root)
         verify_native(root,metadata,public,False)
-        archive=staging/"kun-small-1.tar.gz"
+        archive=staging/"kun-release.tar.gz"
         with tarfile.open(archive,"w:gz",format=tarfile.PAX_FORMAT) as tf: tf.add(root,arcname=root.name,recursive=True)
         validate_archive(archive)
         if any(path==staging or staging in path.parents for path in publication_paths.values()): raise Error("release outputs must be outside the staging directory")
@@ -114,7 +115,7 @@ def validate_archive(path):
         for member in tf.getmembers():
             rel=pathlib.PurePosixPath(member.name)
             parts=member.name.rstrip("/").split("/")
-            if member.name in seen or rel.is_absolute() or not parts or parts[0]!="kun-small-1" or any(part in ("",".","..") for part in parts):
+            if member.name in seen or rel.is_absolute() or not parts or parts[0]!="kun-release" or any(part in ("",".","..") for part in parts):
                 raise Error("unsafe or duplicate archive member")
             if not (member.isfile() or member.isdir()): raise Error("archive contains an abnormal node")
             seen.add(member.name)
@@ -130,12 +131,12 @@ def store_roots(root):
 
 def safe_bundle(path):
     root=pathlib.Path(path).absolute()
-    if root.is_symlink() or not root.is_dir(): raise Error("bundle root is not a safe directory")
+    if root.name!="kun-release" or root.is_symlink() or not root.is_dir(): raise Error("bundle root is not a safe directory")
     manifest_path=root/"manifest.json"
     if manifest_path.is_symlink() or not manifest_path.is_file(): raise Error("missing or unsafe manifest")
     manifest=load(manifest_path)
-    allowed={"schemaVersion","site","node","disk","network","ssh","software","infrastructure","compatibility","artifacts","storeRoots","trustedCachePublicKey","payloads"}
-    if manifest.get("schemaVersion")!=1 or set(manifest)!=allowed: raise Error("invalid manifest shape")
+    allowed={"schemaVersion","site","topology","node","disk","network","ssh","software","infrastructure","compatibility","artifacts","storeRoots","trustedCachePublicKey","payloads"}
+    if manifest.get("schemaVersion")!=2 or manifest.get("topology")!="small-1" or set(manifest)!=allowed: raise Error("invalid manifest shape or topology")
     roots=store_roots(root)
     if manifest["storeRoots"]!=[roots[role] for role in ROLES]: raise Error("manifest store roots do not match inventory")
     if set(manifest["artifacts"])!=set(ROLES) or any(manifest["artifacts"][role].get("storePath")!=roots[role] for role in ROLES): raise Error("invalid artifact role mapping")
@@ -197,187 +198,12 @@ def verify(a):
     print(json.dumps({"site":m["site"],"system":m["artifacts"]["system"]["storePath"]},sort_keys=True))
     return root,m
 
-PROBE_SCRIPT = r'''set -eu
-identity=$(cat /etc/kun-deployment-target)
-installed=0
-if test -e /etc/kun-deployment/site.json; then installed=1; fi
-printf '%s\000%s\000' "$identity" "$installed"
-for disk in /dev/disk/by-id/*; do
-    test -b "$disk" || continue
-    serial=$(udevadm info --query=property --property=ID_SERIAL --value "$disk")
-    size=$(blockdev --getsize64 "$disk")
-    printf '%s\000%s\000%s\000' "$disk" "$serial" "$size"
-done
-'''
-
-
-class SSHConnection:
-    """Fixed remote programs; all operation data travels over stdin.
-
-    nixos-anywhere and Nix join SSH options into NIX_SSHOPTS. Private aliases
-    keep those options whitespace-free without changing the caller's files.
-    """
-    def __init__(self, args):
-        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.:-]*", args.host):
-            raise Error("invalid SSH host")
-        if args.user != "root" or not 1 <= args.port <= 65535:
-            raise Error("offline deployment requires root and a valid SSH port")
-        self.args = args
-
-    def __enter__(self):
-        self.temp = tempfile.TemporaryDirectory(prefix="kun-ssh.", dir="/tmp")
-        self.directory = pathlib.Path(self.temp.name)
-        try:
-            for name, source in (("identity", self.args.identity_file), ("known_hosts", self.args.known_hosts)):
-                source = pathlib.Path(source).resolve(strict=True)
-                if not source.is_file():
-                    raise Error("SSH credential path is not a regular file")
-                (self.directory / name).symlink_to(source)
-        except Exception:
-            self.temp.cleanup()
-            raise
-        self.options = ["-F", "/dev/null", "-o", "BatchMode=yes", "-o", "IdentitiesOnly=yes",
-                        "-o", f"UserKnownHostsFile={self.directory / 'known_hosts'}",
-                        "-o", "GlobalKnownHostsFile=/dev/null", "-o", "StrictHostKeyChecking=yes",
-                        "-o", "UpdateHostKeys=no", "-o", "ConnectTimeout=10",
-                        "-i", str(self.directory / "identity"), "-p", str(self.args.port)]
-        self.destination = f"{self.args.user}@{self.args.host}"
-        return self
-
-    def __exit__(self, *exc):
-        self.temp.cleanup()
-
-    def wait_for_ssh(self):
-        # nixos-anywhere returns when the old SSH endpoint goes away, not when
-        # the installed system is ready. Retry only transport unavailability.
-        deadline = time.monotonic() + 180
-        while True:
-            remaining = deadline - time.monotonic()
-            if remaining <= 0: raise Error("installed SSH did not become reachable within 180 seconds")
-            try:
-                result = subprocess.run(["ssh", *self.options, "--", self.destination, "true"],
-                                        stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                                        timeout=min(15, remaining), env=dict(os.environ, LC_ALL="C"))
-            except subprocess.TimeoutExpired as e:
-                raise Error("post-install SSH probe timed out without a classified transport refusal") from e
-            if result.returncode == 0: return
-            if result.returncode != 255 or not re.fullmatch(
-                r"ssh: connect to host [^\n]+ port [0-9]+: (Connection refused|Connection timed out|No route to host|Network is unreachable)\s*",
-                result.stderr,
-            ):
-                raise Error("post-install SSH failed: " + result.stderr.strip())
-            time.sleep(min(1, max(0, deadline - time.monotonic())))
-
-    def probe(self, manifest):
-        raw = run(["ssh", *self.options, "--", self.destination, "sh -s"],
-                  capture=True, input=PROBE_SCRIPT)
-        fields = raw.split("\0")
-        if fields[-1] != "" or len(fields) < 3 or (len(fields) - 3) % 3:
-            raise Error("invalid target probe response")
-        if fields[0] != manifest["node"]["targetIdentity"]:
-            raise Error("target identity mismatch")
-        if fields[1] not in ("0", "1"):
-            raise Error("invalid installed-state probe")
-        disk = manifest["disk"]
-        matches = [fields[i:i+3] for i in range(2, len(fields)-1, 3) if fields[i] == disk["stablePath"]]
-        if len(matches) != 1:
-            raise Error("stable target disk is missing or ambiguous")
-        _, serial, size = matches[0]
-        if serial != disk["serial"]:
-            raise Error("disk serial mismatch")
-        if not size.isdecimal() or int(size) < disk["minimumBytes"]:
-            raise Error("disk is too small or has invalid capacity")
-        return fields[1] == "1"
-
-    def target(self, request):
-        return json.loads(run(["ssh", *self.options, "--", self.destination,
-                               "/run/current-system/sw/bin/kun-deployment-target"],
-                              capture=True, input=json.dumps(request) + "\n"))
-
-    def copy_system(self, path, key):
-        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*:[A-Za-z0-9+/]{43}=", key):
-            raise Error("invalid trusted cache public key")
-        # Only fixed, whitespace-free options are serialized for Nix's native SSH transport.
-        env = dict(os.environ, NIX_SSHOPTS=" ".join(self.options))
-        # Receive directly into the local store so this connection's trust is
-        # not lost by forwarding to the system daemon. No persistent config edit.
-        params = urllib.parse.urlencode({
-            "remote-store": "local",
-            "remote-program": "nix-daemon --option require-sigs true --option trusted-public-keys " + key,
-        }, quote_via=urllib.parse.quote)
-        run(["nix", "copy", "--to", f"ssh-ng://{self.destination}?{params}", path], env=env)
-
-    def operate(self, operation, manifest):
-        argv = ["ssh", *self.options, "--", self.destination,
-                "/run/current-system/sw/bin/kun-deployment-target"]
-        with subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as process:
-            def send(value):
-                process.stdin.write(json.dumps(value) + "\n")
-                process.stdin.flush()
-            send({"operation": operation, "manifest": manifest})
-            restored = False
-            for line in process.stdout:
-                event = json.loads(line)
-                name, identity = event.get("event"), event.get("operationId")
-                if not isinstance(identity, str) or not re.fullmatch(r"[0-9a-f]{32}", identity):
-                    raise Error("invalid operation acknowledgement")
-                print(json.dumps(event), flush=True)
-                if name in ("isolated", "switched", "restored"):
-                    send({"action": name, "operationId": identity})
-                elif name == "activation-failed":
-                    restored = True
-                    send({"action": "restore", "operationId": identity})
-                elif name in ("complete", "failed-restored"):
-                    process.stdin.close()
-                    code = process.wait(timeout=30)
-                    if code or restored or name == "failed-restored":
-                        raise Error("requested operation failed; previous release was restored")
-                    return
-                else:
-                    raise Error("unexpected target event; maintenance state must be inspected")
-            raise Error("target operation ended without completion; preserve maintenance for explicit recovery")
-
-def install(a):
-    root,m=verify(argparse.Namespace(bundle=a.bundle,cache_public_key=a.cache_public_key,import_store=True))
-    installer=m["storeRoots"][3]+"/bin/nixos-anywhere"
-    with SSHConnection(a) as connection:
-        if connection.probe(m): raise Error("target is already installed; refusing to erase it")
-        run([installer,"--store-paths",m["storeRoots"][1],m["storeRoots"][0],"--kexec",str(root/"kexec.tar.gz"),"--build-on","local","--no-substitute-on-destination","--copy-host-keys","-i",str(connection.directory/"identity"),"--ssh-port",str(a.port),"--ssh-option",f"UserKnownHostsFile={connection.directory/'known_hosts'}","--ssh-option","GlobalKnownHostsFile=/dev/null","--ssh-option","StrictHostKeyChecking=yes","--ssh-option","UpdateHostKeys=no","--ssh-option","BatchMode=yes",connection.destination], env=dict(os.environ, TMPDIR=str(connection.directory)))
-        connection.wait_for_ssh()
-        if not connection.probe(m): raise Error("target did not boot the installed system")
-        connection.operate("install", m)
-
-def compatible(old,new):
-    keys=("schema","ost","database","infrastructure","disk","network","maintenance")
-    return (set(old.get("compatibility",{})) == set(keys)
-            and old["compatibility"] == new.get("compatibility"))
-def switch(a,rollback=False):
-    _,new=verify(argparse.Namespace(bundle=a.bundle,cache_public_key=a.cache_public_key,import_store=True))
-    with SSHConnection(a) as connection:
-        if not connection.probe(new): raise Error("target is not installed")
-        state=connection.target({"operation":"inspect"})
-        old=state["installed"]
-        recover=rollback and a.recover
-        if recover:
-            pending=state["operation"]
-            if pending is None or pending["oldManifest"]!=new:
-                raise Error("recovery bundle does not match the unfinished operation")
-        else:
-            if state["operation"] is not None: raise Error("unfinished operation requires rollback --recover")
-            if old is None or not compatible(old,new): raise Error("release compatibility boundary changed")
-            if state["currentSystem"]!=old["storeRoots"][0] or state["profileSystem"]!=old["storeRoots"][0]:
-                raise Error("installed record does not match runtime and boot profile")
-        connection.copy_system(new["storeRoots"][0], new["trustedCachePublicKey"])
-        connection.operate("recover" if recover else "rollback" if rollback else "update",new)
-
 def parser():
     p=argparse.ArgumentParser(); sub=p.add_subparsers(dest="command",required=True)
     b=sub.add_parser("build"); b.add_argument("--flake",required=True); b.add_argument("--cache-signing-key",required=True); b.add_argument("--cache-public-key",required=True); b.add_argument("--output",required=True); b.add_argument("--digest-output",required=True); b.add_argument("--bootstrap-output",required=True); b.set_defaults(func=build)
     v=sub.add_parser("verify"); v.add_argument("--bundle",required=True); v.add_argument("--cache-public-key",required=True); v.add_argument("--import-store",action="store_true"); v.set_defaults(func=verify)
-    def target(name,func):
-        q=sub.add_parser(name); q.add_argument("--bundle",required=True); q.add_argument("--cache-public-key",required=True); q.add_argument("--known-hosts",required=True); q.add_argument("--identity-file",required=True); q.add_argument("--host",required=True); q.add_argument("--user",default="root"); q.add_argument("--port",type=int,default=22); q.set_defaults(func=func)
-        return q
-    target("install",install); target("update",lambda a:switch(a)); target("rollback",lambda a:switch(a,True)).add_argument("--recover",action="store_true"); return p
+    return p
+
 def main():
     try:
         args=parser().parse_args(); args.func(args)

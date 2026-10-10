@@ -48,16 +48,16 @@
         "rust-overlay": "rust-overlay"
       },
       "locked": {
-        "lastModified": 1789652235,
-        "narHash": "sha256-ER98qVNL5ZiZL3Z4ALKvB8u3uzlGtr8Gn+uTjNROODA=",
+        "lastModified": 1789979009,
+        "narHash": "sha256-8bfAiMlSKfGElt1VX1Y3JgjQOvAg7xfun5QccNpCdGo=",
         "ref": "refs/heads/refactor/kun-status-only",
-        "rev": "df804fe93b1ed6719031d43601ecc70f835a7dc2",
-        "revCount": 215,
+        "rev": "be072ec5bad2136356ad3922855b23c8fc410aaf",
+        "revCount": 217,
         "type": "git",
         "url": "file:///home/zky/project/kun"
       },
       "original": {
-        "rev": "df804fe93b1ed6719031d43601ecc70f835a7dc2",
+        "rev": "be072ec5bad2136356ad3922855b23c8fc410aaf",
         "type": "git",
         "url": "file:///home/zky/project/kun"
       }

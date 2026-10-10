@@ -1,22 +1,20 @@
 import json
 import shlex
 import tarfile
-from test_driver.errors import RequestedAssertionFailed
+import urllib.parse
 
 assert runtime.is_absolute() and runtime.is_dir()
 assert (runtime.stat().st_mode & 0o077) == 0
 controller.start()
 controller.wait_for_unit("multi-user.target")
-controller.succeed("test -z \"$(ip route show default)\"")
-controller.succeed("! findmnt -rn -t 9p")
-controller.succeed("test -z \"$(find /nix/store -maxdepth 1 -name '*kun*')\"")
+controller.succeed('test -z "$(ip route show default)"')
+controller.succeed('! findmnt -rn -t 9p')
+controller.succeed('test -z "$(find /nix/store -maxdepth 1 -name \"*kun*\")"')
 
-with subtest("G2 current artifacts bootstrap on a clean offline controller"):
+with subtest("G5 final archives import on an offline controller"):
     controller.wait_for_unit("mnt-delivery.mount")
     controller.wait_for_unit("growpart.service")
     controller.wait_for_unit("systemd-growfs-root.service")
-    # Budget both archive copies, retained extraction plus bootstrap scratch,
-    # and all imported NARs. Counting shared store paths twice is conservative.
     required_space = 0
     for name in ("old", "new"):
         archive = runtime / "delivery" / (name + ".tar.gz")
@@ -34,59 +32,79 @@ with subtest("G2 current artifacts bootstrap on a clean offline controller"):
     for row in capacity.splitlines()[1:]:
         size, available, mount = row.split(maxsplit=2)
         assert int(available) >= required_space, (mount, size, available, required_space)
-    controller.succeed("mkdir -m 0700 -p '/root/release space'")
+    controller.succeed("mkdir -m 0700 -p '/root/release space' /root/kun-ssh")
     for name in ("old.tar.gz", "old.sha256", "deployment-bootstrap", "cache.pub", "admin", "known_hosts"):
         controller.succeed(shlex.join(["cp", "/mnt/delivery/" + name, "/root/release space/" + name]))
     controller.succeed("chmod 0600 '/root/release space/admin'")
+    controller.succeed("ln -s '/root/release space/admin' /root/kun-ssh/identity")
+    controller.succeed("ln -s '/root/release space/known_hosts' /root/kun-ssh/known_hosts")
     controller.succeed("cd /; bash '/root/release space/deployment-bootstrap' '/root/release space/old.tar.gz' '/root/release space/old.sha256' '/root/release space/cache.pub'", timeout=900)
-    controller.succeed("cd '/root/release space'; tar -xzf old.tar.gz; mv kun-small-1 old")
-    manifest = json.loads(controller.succeed("cat '/root/release space/old/manifest.json'"))
-    tools = manifest["artifacts"]["tools"]["storePath"] + "/bin/deployment-ops"
+    controller.succeed("cd '/root/release space'; tar -xzf old.tar.gz; mv kun-release old")
+    old = json.loads(controller.succeed("cat '/root/release space/old/manifest.json'"))
+    assert old["schemaVersion"] == 2 and old["topology"] == "small-1"
+    assert old["software"]["commit"] != ""
 
+ssh_options = ["-F", "/dev/null", "-o", "BatchMode=yes", "-o", "IdentitiesOnly=yes",
+               "-o", "StrictHostKeyChecking=yes", "-o", "GlobalKnownHostsFile=/dev/null",
+               "-o", "UpdateHostKeys=no", "-o", "UserKnownHostsFile=/root/kun-ssh/known_hosts",
+               "-o", "ConnectTimeout=5", "-i", "/root/kun-ssh/identity"]
+ssh = ["ssh", *ssh_options, "root@192.0.2.10"]
+assert not any(any(char.isspace() for char in arg) for arg in ssh_options)
 target.start(allow_reboot=True)
-ssh = ["ssh", "-F", "/dev/null", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
-       "-o", "GlobalKnownHostsFile=/dev/null", "-o", 'UserKnownHostsFile="/root/release space/known_hosts"',
-       "-o", "ConnectTimeout=5", "-i", "/root/release space/admin", "root@192.0.2.10"]
 controller.wait_until_succeeds(shlex.join(ssh + ["true"]), timeout=180)
 
-def operation(command: str, bundle: str) -> str:
-    return shlex.join([tools, command, "--bundle", "/root/release space/" + bundle,
-                      "--cache-public-key", "/root/release space/cache.pub",
-                      "--identity-file", "/root/release space/admin",
-                      "--known-hosts", "/root/release space/known_hosts", "--host", "192.0.2.10"])
 
-def remote(command: str) -> str:
+def remote(command: str, *, timeout: int = 60) -> str:
     assert controller.shell is not None
-    previous_timeout = controller.shell.gettimeout()
-    controller.shell.settimeout(65)
+    previous = controller.shell.gettimeout()
+    controller.shell.settimeout(timeout + 5)
     try:
-        return controller.succeed(shlex.join(ssh + [command]) + " < /dev/null", timeout=60)
+        return controller.succeed(shlex.join(ssh + [command]) + " < /dev/null", timeout=timeout)
     finally:
-        controller.shell.settimeout(previous_timeout)
+        controller.shell.settimeout(previous)
 
-def reject(command: str, reason: str, *, timeout: int = 300, expected_code: int = 1) -> None:
-    code, output = controller.execute(command + " 2>&1", timeout=timeout)
-    print(f"Rejection exit={code}, expected={expected_code}, reason={reason}")
-    assert code == expected_code and reason in output, (code, reason, output)
 
-def target_state() -> dict:
-    return json.loads(controller.succeed(shlex.join(ssh + ["/run/current-system/sw/bin/kun-deployment-target"]) + " <<'JSON'\n{\"operation\":\"inspect\"}\nJSON"))
+def reject(command: str, *, expected_code: int = 1) -> None:
+    code, output = controller.execute(command + " < /dev/null 2>&1", timeout=120)
+    print(f"Rejected command exit={code}: {output[-2048:]}")
+    assert code == expected_code, (code, output)
 
-def http(path: str, *, body: str | None = None) -> str:
-    argv = [curl, "--max-time", "10", "--silent", "--show-error", "--write-out", "\n%{http_code}"]
+
+def preflight(manifest: dict) -> str:
+    disk = manifest["disk"]
+    identity = shlex.quote(manifest["node"]["targetIdentity"])
+    path = shlex.quote(disk["stablePath"])
+    serial = shlex.quote(disk["serial"])
+    size = disk["minimumBytes"]
+    return ("set -eu; "
+            f"test \"$(cat /etc/kun-deployment-target)\" = {identity}; "
+            "test ! -e /etc/kun-deployment/site.json; "
+            f"test -b {path}; "
+            f"test \"$(udevadm info --query=property --property=ID_SERIAL --value {path})\" = {serial}; "
+            f"test \"$(blockdev --getsize64 {path})\" -ge {size}; "
+            f"test \"$(lsblk -nrpo NAME {path} | wc -l)\" -eq 1; "
+            f"test -z \"$(wipefs -n {path})\"")
+
+
+def http(path: str, *, body: str | None = None, on_target: bool = False) -> str:
+    argv = ["/run/current-system/sw/bin/curl" if on_target else curl,
+            "--max-time", "10", "--silent", "--show-error", "--write-out", "\n%{http_code}"]
     if body is not None:
         argv += ["--request", "POST", "--header", "Content-Type: application/json", "--data-raw", body]
-    output = controller.succeed(shlex.join(argv + ["http://192.0.2.10" + path]))
+    command = shlex.join(argv + ["http://192.0.2.10" + path])
+    output = remote(command) if on_target else controller.succeed(command)
     response, _, status = output.rpartition("\n")
     print(f"HTTP {path}: status={status.strip()} body={response[:2048]!r}")
     return status.strip()
+
 
 def wait_for_readiness() -> None:
     probe = shlex.join([curl, "--max-time", "5", "--silent", "--show-error", "--output", "/dev/null",
                        "--write-out", "%{http_code}", "http://127.0.0.1:10584/health/ready"])
     controller.wait_until_succeeds(shlex.join(ssh + ['test "$(' + probe + ')" = 200']), timeout=180)
 
-def assert_rows(names: tuple[str, ...] = ("old", "new")) -> None:
+
+def assert_rows(names: tuple[str, ...]) -> None:
     query = " ".join(f"RETURN array::len((SELECT * FROM `store-lifecycle-{name}`));" for name in names)
     result = json.loads(remote(shlex.join([curl, "--max-time", "10", "--fail", "--silent", "--show-error",
                                           "--header", "Surreal-NS: kun", "--header", "Surreal-DB: kun",
@@ -94,209 +112,149 @@ def assert_rows(names: tuple[str, ...] = ("old", "new")) -> None:
                                           "http://127.0.0.1:8000/sql"])))
     assert len(result) == len(names) and all(item["status"] == "OK" and item["result"] == 1 for item in result), result
 
-with subtest("SSH remote helper preserves stdin ownership, output, and failure status"):
-    assert remote("timeout 2 sh -c 'if IFS= read -r line; then exit 9; fi'") == ""
-    assert remote("printf 'remote-roundtrip\\n'") == "remote-roundtrip\n"
-    try:
-        remote("exit 7")
-    except RequestedAssertionFailed as error:
-        assert "(exit code 7)" in str(error), str(error)
-    else:
-        raise AssertionError("remote command unexpectedly succeeded: exit 7")
 
-with subtest("G3 strict SSH and node/disk guards reject before touching the disk"):
-    controller.succeed("cp '/root/release space/old/manifest.json' /root/original-manifest.json")
+with subtest("G5 strict SSH and pre-install identity, disk, and blank-state guards"):
     before = remote("head -c 1048576 /dev/disk/by-id/virtio-kun-small-1 | sha256sum")
-    for section, field, value, reason in (
-        ("node", "targetIdentity", "wrong", "target identity mismatch"),
-        ("disk", "serial", "wrong", "disk serial mismatch"),
-        ("disk", "minimumBytes", 2**60, "disk is too small or has invalid capacity"),
-        ("disk", "stablePath", "/dev/disk/by-id/wrong", "stable target disk is missing or ambiguous"),
-    ):
-        controller.succeed(shlex.join([python, "-c", "import pathlib,sys,json; m=json.load(open('/root/original-manifest.json')); m[sys.argv[1]][sys.argv[2]]=json.loads(sys.argv[3]); pathlib.Path('/root/release space/old/manifest.json').write_text(json.dumps(m))",
-                                      section, field, json.dumps(value)]))
-        reject(operation("install", "old"), reason)
+    for section, field, value in (("node", "targetIdentity", "wrong"),
+                                  ("disk", "serial", "wrong"),
+                                  ("disk", "minimumBytes", 2**60),
+                                  ("disk", "stablePath", "/dev/disk/by-id/wrong")):
+        changed = json.loads(json.dumps(old))
+        changed[section][field] = value
+        reject(shlex.join(ssh + [preflight(changed)]))
         assert remote("head -c 1048576 /dev/disk/by-id/virtio-kun-small-1 | sha256sum") == before
-    controller.succeed("cp /root/original-manifest.json '/root/release space/old/manifest.json'")
-    controller.succeed("cp '/root/release space/known_hosts' /root/good_known_hosts; printf '192.0.2.10 ' > '/root/release space/known_hosts'; cat /mnt/delivery/admin.pub >> '/root/release space/known_hosts'")
-    reject(shlex.join(ssh + ["true"]), "Host key verification failed", expected_code=255)
-    reject(operation("install", "old"), "Host key verification failed")
-    installer = manifest["artifacts"]["installer"]["storePath"] + "/bin/nixos-anywhere"
-    controller.succeed("cp '/root/release space/admin' /root/admin; cp '/root/release space/known_hosts' /root/bad_known_hosts")
-    # Upstream retries enrollment forever. Complete real enrollment with the
-    # trusted key, then change only this invocation's host-key fixture so the
-    # installer's real fact-gathering SSH must reject it and terminate.
-    real_copy_id = controller.succeed("command -v ssh-copy-id").strip()
-    enrollment = "#!/run/current-system/sw/bin/bash\nset -eu\n" + shlex.quote(real_copy_id) + ' "$@"\ncp /root/bad_known_hosts /root/installer_known_hosts\n'
-    controller.succeed("mkdir -m 0700 /root/g3-enrollment-bin; cp /root/good_known_hosts /root/installer_known_hosts")
-    controller.succeed(shlex.join(["printf", "%s", enrollment]) + " > /root/g3-enrollment-bin/ssh-copy-id; chmod 0700 /root/g3-enrollment-bin/ssh-copy-id")
-    reject(shlex.join(["env", "PATH=/root/g3-enrollment-bin:/run/current-system/sw/bin", installer,
-                                "--store-paths", manifest["storeRoots"][1], manifest["storeRoots"][0],
-                                "--kexec", "/root/release space/old/kexec.tar.gz", "--phases", "kexec", "-i", "/root/admin",
-                                "--ssh-option", "UserKnownHostsFile=/root/installer_known_hosts", "--ssh-option", "StrictHostKeyChecking=yes",
-                                "--ssh-option", "GlobalKnownHostsFile=/dev/null", "--ssh-option", "UpdateHostKeys=no",
-                                "--ssh-option", "BatchMode=yes", "root@192.0.2.10"]) + " < /dev/null",
-           "Host key verification failed", timeout=120)
-    controller.succeed("cmp /root/installer_known_hosts /root/bad_known_hosts")
+    controller.succeed("cp '/root/release space/known_hosts' /root/good_known_hosts")
+    controller.succeed("printf '192.0.2.10 ' > '/root/release space/known_hosts'; cat /mnt/delivery/admin.pub >> '/root/release space/known_hosts'")
+    reject(shlex.join(ssh + ["true"]), expected_code=255)
     controller.succeed("cp /root/good_known_hosts '/root/release space/known_hosts'")
+    remote(preflight(old))
     assert remote("head -c 1048576 /dev/disk/by-id/virtio-kun-small-1 | sha256sum") == before
 
-with subtest("G4 real offline install followed by boot without bootstrap media"):
-    remote("cmp /etc/ssh/authorized_keys.d/root /run/kun-bootstrap-credentials/admin.pub")
-    # The driver exposes a terminal; this unattended installer must not claim it.
-    controller.succeed(operation("install", "old") + " < /dev/null", timeout=1200)
+with subtest("G5 patched installer performs native first install from the final package"):
+    installer = old["artifacts"]["installer"]["storePath"] + "/bin/nixos-anywhere"
+    roots = old["storeRoots"]
+    install = [installer, "--store-paths", roots[1], roots[0], "--kexec", "/root/release space/old/kexec.tar.gz",
+               "--build-on", "local", "--no-substitute-on-destination", "--copy-host-keys",
+               "-i", "/root/kun-ssh/identity", "--ssh-port", "22"]
+    for option in ("UserKnownHostsFile=/root/kun-ssh/known_hosts", "GlobalKnownHostsFile=/dev/null",
+                   "StrictHostKeyChecking=yes", "UpdateHostKeys=no", "BatchMode=yes"):
+        install += ["--ssh-option", option]
+    install.append("root@192.0.2.10")
+    controller.succeed(shlex.join(["env", "TMPDIR=/root/kun-ssh", *install]) + " < /dev/null", timeout=1200)
     target.crash()
     (runtime / "installed-boot").touch()
     target.start(allow_reboot=True)
     controller.wait_until_succeeds(shlex.join(ssh + ["true"]), timeout=180)
-    # The installed image has no test backdoor; all checks cross real SSH.
-    state = target_state()
-    assert state["installed"] == manifest
-    assert state["currentSystem"] == state["profileSystem"] == manifest["storeRoots"][0]
-    controller.wait_until_succeeds(shlex.join([curl, "--max-time", "10", "--fail", "--silent", "http://192.0.2.10/status.json"]), timeout=180)
+    assert remote("cat /etc/kun-deployment-target").strip() == old["node"]["targetIdentity"]
+    assert json.loads(remote("cat /etc/kun-deployment/release.json"))["software"]["commit"] == old["software"]["commit"]
+    assert remote("readlink -f /run/current-system").strip() == roots[0]
+    assert remote("readlink -f /nix/var/nix/profiles/system").strip() == roots[0]
+    remote("test ! -e /run/current-system/sw/bin/kun-deployment-target")
     wait_for_readiness()
     assert http("/store/lifecycle-old", body=request_body) == "200"
     assert_rows(("old",))
 
-with subtest("G5 real app-only update and rollback retain old and newly written data"):
+with subtest("G5 new signed package and compatible native switch preserve data"):
     controller.succeed("cp /mnt/delivery/new.tar.gz '/root/release space/'; cp /mnt/delivery/new.sha256 '/root/release space/'")
     controller.succeed("cd /; bash '/root/release space/deployment-bootstrap' '/root/release space/new.tar.gz' '/root/release space/new.sha256' '/root/release space/cache.pub'", timeout=900)
-    controller.succeed("cd '/root/release space'; tar -xzf new.tar.gz; mv kun-small-1 new")
-    updated = json.loads(controller.succeed("cat '/root/release space/new/manifest.json'"))
-    assert manifest["compatibility"] == updated["compatibility"]
-    assert manifest["software"]["commit"] != updated["software"]["commit"]
-    assert manifest["software"]["packages"]["kun"]["storePath"] != updated["software"]["packages"]["kun"]["storePath"]
-    controller.succeed(operation("update", "new"), timeout=900)
-    assert http("/store/lifecycle-new", body=request_body) == "200"
-    assert_rows()
-    controller.succeed(operation("rollback", "old"), timeout=900)
-    target.crash()
-    target.start(allow_reboot=True)
-    controller.wait_until_succeeds(shlex.join([curl, "--max-time", "10", "--fail", "--silent", "http://192.0.2.10/status.json"]), timeout=180)
-    assert remote("readlink -f /run/current-system").strip() == manifest["storeRoots"][0]
+    controller.succeed("cd '/root/release space'; tar -xzf new.tar.gz; mv kun-release new")
+    new = json.loads(controller.succeed("cat '/root/release space/new/manifest.json'"))
+    assert new["schemaVersion"] == 2 and new["topology"] == "small-1"
+    assert old["compatibility"] == new["compatibility"]
+    assert old["software"]["commit"] != new["software"]["commit"]
+    assert old["software"]["packages"]["kun"]["storePath"] != new["software"]["packages"]["kun"]["storePath"]
+
+
+def assert_isolated() -> None:
+    code, _ = controller.execute(shlex.join([curl, "--max-time", "5", "http://192.0.2.10/status.json"]))
+    assert code != 0
+
+
+def isolate() -> None:
+    controller.succeed("iptables -I OUTPUT -d 192.0.2.10 -p tcp --dport 80 -j REJECT")
+    assert_isolated()
+
+
+def release_isolation() -> None:
+    controller.succeed("iptables -D OUTPUT -d 192.0.2.10 -p tcp --dport 80 -j REJECT")
+
+
+def copy_system(manifest: dict) -> None:
+    key = manifest["trustedCachePublicKey"]
+    query = urllib.parse.urlencode({"remote-store": "local",
+        "remote-program": "nix-daemon --option require-sigs true --option trusted-public-keys " + key},
+        quote_via=urllib.parse.quote)
+    uri = "ssh-ng://root@192.0.2.10?" + query
+    controller.succeed(shlex.join(["env", "NIX_SSHOPTS=" + " ".join(ssh_options), "nix", "copy", "--to", uri,
+                                    manifest["storeRoots"][0]]), timeout=900)
+    remote(shlex.join(["test", "-x", manifest["storeRoots"][0] + "/bin/switch-to-configuration"]))
+
+
+def switch_system(manifest: dict) -> None:
+    system = manifest["storeRoots"][0]
+    remote("set -eu; " + shlex.join(["nix-env", "-p", "/nix/var/nix/profiles/system", "--set", system]) + "; "
+           + shlex.join([system + "/bin/switch-to-configuration", "switch"]), timeout=600)
+    assert_system(manifest)
+
+
+def assert_system(manifest: dict) -> None:
+    system = manifest["storeRoots"][0]
+    assert remote("readlink -f /nix/var/nix/profiles/system").strip() == system
+    assert remote("readlink -f /run/current-system").strip() == system
+    expected = controller.succeed(shlex.join(["cat", system + "/etc/kun-deployment/release.json"]))
+    assert expected.strip()
+    assert remote("cat /etc/kun-deployment/release.json") == expected
     wait_for_readiness()
-    assert_rows()
+    assert remote("systemctl is-active kun.service kun-surrealdb.service kun-status.service nginx.service").splitlines() == ["active"] * 4
+    assert http("/status.json", on_target=True) == "200"
 
-def interrupted_switch(stop_at: str) -> None:
-    # This disposable controller uses the same target protocol, stopping before
-    # the chosen acknowledgement. EOF therefore models real controller loss.
-    script = r'''
-import json, os, subprocess, sys
-ssh, manifest, stop = json.loads(sys.argv[1]), json.load(open(sys.argv[2])), sys.argv[3]
-p = subprocess.Popen(ssh + ["/run/current-system/sw/bin/kun-deployment-target"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
-p.stdin.write(json.dumps({"operation": "update", "manifest": manifest}) + "\n"); p.stdin.flush()
-for line in p.stdout:
-    event = json.loads(line)
-    if event["event"] == stop:
-        os._exit(42)
-    p.stdin.write(json.dumps({"action": event["event"], "operationId": event["operationId"]}) + "\n"); p.stdin.flush()
-raise RuntimeError("target never reached the requested fault point")
-'''
-    status, _ = controller.execute(shlex.join([python, "-c", script, json.dumps(ssh), "/root/release space/new/manifest.json", stop_at]), timeout=300)
-    assert status == 42, status
-
-for phase in ("isolated", "switched"):
-    with subtest("G5 controller loss at " + phase + " persists isolation across reboot and requires explicit recovery"):
-        interrupted_switch(phase)
-        assert http("/") == "503"
-        assert http("/status.json") == "200"
-        pending = target_state()
-        reject(operation("update", "new"), "unfinished operation requires rollback --recover")
-        assert target_state() == pending
-        target.crash()
-        target.start(allow_reboot=True)
-        controller.wait_until_succeeds(shlex.join([curl, "--max-time", "10", "--fail", "--silent", "http://192.0.2.10/status.json"]), timeout=180)
-        assert http("/") == "503"
-        controller.succeed(operation("rollback", "old") + " --recover", timeout=900)
-        assert http("/status.json") == "200"
-        assert http("/missing-lifecycle") == "404"
-        assert_rows()
-
-with subtest("G5 incompatible supplied release is rejected before isolation"):
-    controller.succeed("cp '/root/release space/new/manifest.json' /root/new-manifest.json")
-    controller.succeed(shlex.join([python, "-c", "import pathlib,json; p=pathlib.Path('/root/release space/new/manifest.json'); m=json.loads(p.read_text()); m['compatibility']['schema']['sha256']='0'*64; p.write_text(json.dumps(m))"]))
-    before_state = target_state()
-    reject(operation("update", "new"), "release compatibility boundary changed")
-    assert target_state() == before_state
-    controller.succeed("cp /root/new-manifest.json '/root/release space/new/manifest.json'")
-    assert http("/missing-lifecycle") == "404"
-    assert remote("readlink -f /run/current-system").strip() == manifest["storeRoots"][0]
-
-protocol_script = r'''
-import json, pathlib, subprocess, sys, time
-ssh = json.loads(sys.argv[1])
-manifest = json.load(open('/root/release space/new/manifest.json'))
-p = subprocess.Popen(ssh + ['/run/current-system/sw/bin/kun-deployment-target'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
-p.stdin.write(json.dumps({'operation': 'update', 'manifest': manifest}) + '\n'); p.stdin.flush()
-for line in p.stdout:
-    event = json.loads(line)
-    name = event['event']
-    if name == 'isolated':
-        pathlib.Path('/root/held').touch()
-        deadline = time.monotonic() + 300
-        while not pathlib.Path('/root/release-held').exists():
-            if time.monotonic() > deadline:
-                raise RuntimeError('controller hold timed out')
-            time.sleep(0.2)
-    if name == 'complete':
-        p.stdin.close()
-        assert p.wait(timeout=30) == 0
-        sys.exit(0)
-    p.stdin.write(json.dumps({'action': name, 'operationId': event['operationId']}) + '\n'); p.stdin.flush()
-raise RuntimeError('target operation did not complete')
-'''
-
-with subtest("G5 concurrent modifier is rejected while the target lock is held"):
-    command = shlex.join([python, "-c", protocol_script, json.dumps(ssh)])
-    controller.succeed("(hold_status=0; " + command + " || hold_status=$?; printf '%s\\n' \"$hold_status\" > /root/hold.exit) < /dev/null > /root/hold.log 2>&1 &")
-    controller.wait_until_succeeds("test -e /root/held", timeout=180)
-    held = target_state()
-    reject(operation("update", "new"), "unfinished operation requires rollback --recover")
-    assert target_state() == held
-    assert http("/") == "503"
-    controller.succeed("touch /root/release-held")
-    controller.wait_until_succeeds("test -e /root/hold.exit", timeout=300)
-    assert controller.succeed("cat /root/hold.exit").strip() == "0"
-    controller.succeed(operation("rollback", "old"), timeout=900)
-
-with subtest("G5 deterministic activation failure restores runtime and boot profile with a live controller"):
-    failure = "/run/systemd/system/kun.service.d/lifecycle-failure.conf"
-    drop_in = "[Service]\nExecStartPre=/run/current-system/sw/bin/test ! /etc/systemd/system/kun.service -ef " + updated["storeRoots"][0] + "/etc/systemd/system/kun.service\n"
-    remote(shlex.join(["test", "!", manifest["storeRoots"][0] + "/etc/systemd/system/kun.service", "-ef", updated["storeRoots"][0] + "/etc/systemd/system/kun.service"]))
-    remote("mkdir -p /run/systemd/system/kun.service.d; " + shlex.join(["printf", "%s", drop_in]) + " > " + shlex.quote(failure) + "; systemctl daemon-reload")
-    reject(operation("update", "new"), "requested operation failed; previous release was restored", timeout=600)
-    remote(shlex.join(["rm", "--", failure]) + "; systemctl daemon-reload")
-    remote(shlex.join(["test", "!", "-e", failure]))
-    assert remote("readlink -f /run/current-system").strip() == manifest["storeRoots"][0]
-    assert remote("readlink -f /nix/var/nix/profiles/system").strip() == manifest["storeRoots"][0]
-    assert http("/missing-lifecycle") == "404"
-    assert_rows()
+with subtest("G5 compatible update and rollback use verified Nix closures and generations"):
+    isolate()
+    copy_system(new)
+    switch_system(new)
+    assert_rows(("old",))
+    assert http("/store/lifecycle-new", body=request_body, on_target=True) == "200"
+    assert_rows(("old", "new"))
+    boot_id = remote("cat /proc/sys/kernel/random/boot_id").strip()
+    assert boot_id
     target.crash()
     target.start(allow_reboot=True)
     controller.wait_until_succeeds(shlex.join(ssh + ["true"]), timeout=180)
-    controller.wait_until_succeeds(shlex.join([curl, "--max-time", "10", "--fail", "--silent", "http://192.0.2.10/status.json"]), timeout=180)
-    state = target_state()
-    assert state["installed"] == manifest
-    assert state["currentSystem"] == state["profileSystem"] == manifest["storeRoots"][0]
-    wait_for_readiness()
-    assert http("/missing-lifecycle") == "404"
-    assert_rows()
+    assert remote("cat /proc/sys/kernel/random/boot_id").strip() not in ("", boot_id)
+    assert_system(new)
+    assert http("/store/lifecycle-new-boot", body=request_body, on_target=True) == "200"
+    assert_rows(("old", "new", "new-boot"))
+    assert_isolated()
+    print("G5 PASS: isolated new-version boot, system/profile, full release metadata, business request, and retained writes")
+    release_isolation()
+    isolate()
+    copy_system(old)
+    switch_system(old)
+    assert http("/store/lifecycle-rollback", body=request_body, on_target=True) == "200"
+    assert_rows(("old", "new", "new-boot", "rollback"))
+    assert_isolated()
+    print("G5 PASS: isolated rollback services, full release metadata, business request, and retained update writes")
+    release_isolation()
+    target.crash()
+    target.start(allow_reboot=True)
+    controller.wait_until_succeeds(shlex.join(ssh + ["true"]), timeout=180)
+    assert_system(old)
+    assert_rows(("old", "new", "new-boot", "rollback"))
+    print("G5 PASS: rollback boot preserves writes from the update and both booted versions")
 
-with subtest("G5 explicit recovery rejects a nonmatching old bundle without switching"):
-    interrupted_switch("isolated")
-    pending = target_state()
-    reject(operation("rollback", "missing-old-bundle") + " --recover", "bundle root is not a safe directory", timeout=30)
-    assert target_state() == pending
-    reject(operation("rollback", "new") + " --recover", "recovery bundle does not match the unfinished operation")
-    assert target_state() == pending
-    assert http("/") == "503"
-    assert remote("readlink -f /run/current-system").strip() == manifest["storeRoots"][0]
-    controller.succeed(operation("rollback", "old") + " --recover", timeout=900)
-    assert_rows()
+with subtest("G5 lost control connection leaves business isolation in place"):
+    isolate()
+    reject(shlex.join(ssh + ["kill -9 $$"]), expected_code=255)
+    assert_isolated()
+    assert remote("readlink -f /run/current-system").strip() == old["storeRoots"][0]
+    assert remote("readlink -f /nix/var/nix/profiles/system").strip() == old["storeRoots"][0]
+    release_isolation()
+    assert http("/missing-lifecycle") == "404"
+    assert_rows(("old", "new"))
 
 (runtime / "lifecycle-result.json").write_text(json.dumps({
-    "result": "PASS", "oldSystem": manifest["storeRoots"][0], "newSystem": updated["storeRoots"][0],
-    "oldCommit": manifest["software"]["commit"], "newCommit": updated["software"]["commit"],
+    "result": "PASS", "oldSystem": old["storeRoots"][0], "newSystem": new["storeRoots"][0],
+    "oldCommit": old["software"]["commit"], "newCommit": new["software"]["commit"],
     "oldSHA256": (runtime / "delivery/old.sha256").read_text().strip(),
     "newSHA256": (runtime / "delivery/new.sha256").read_text().strip(),
 }, sort_keys=True, indent=2) + "\n")

@@ -41,11 +41,11 @@ tar --quoting-style=escape -tzf "$archive" > "$names"
 tar --quoting-style=escape -tvzf "$archive" > "$types"
 
 while IFS= read -r member; do
-  [[ $member == kun-small-1 || $member == kun-small-1/ || $member == kun-small-1/* ]] || die "archive member is outside the bundle root"
+  [[ $member == kun-release || $member == kun-release/ || $member == kun-release/* ]] || die "archive member is outside the bundle root"
   [[ $member != /* && $member != *//* && $member != */../* && $member != */.. && $member != ../* && $member != *'/./'* && $member != */. ]] || die "archive member path is unsafe"
   [[ $member != *[!A-Za-z0-9_./+-]* ]] || die "archive member name contains unsupported characters"
   case "$member" in
-    kun-small-1|kun-small-1/|kun-small-1/cache/|kun-small-1/cache/nar/|kun-small-1/cache/log/|kun-small-1/cache/realisations/|kun-small-1/manifest.json|kun-small-1/store-roots|kun-small-1/cache-public-key|kun-small-1/kexec.tar.gz|kun-small-1/cache/nix-cache-info|kun-small-1/cache/*.narinfo|kun-small-1/cache/nar/*) ;;
+    kun-release|kun-release/|kun-release/cache/|kun-release/cache/nar/|kun-release/cache/log/|kun-release/cache/realisations/|kun-release/manifest.json|kun-release/store-roots|kun-release/cache-public-key|kun-release/kexec.tar.gz|kun-release/cache/nix-cache-info|kun-release/cache/*.narinfo|kun-release/cache/nar/*) ;;
     *) die "archive contains an unexpected payload" ;;
   esac
 done < "$names"
@@ -58,7 +58,7 @@ while IFS= read -r listing; do
 done < "$types"
 
 tar --no-same-owner --no-same-permissions --delay-directory-restore -xzf "$archive" -C "$staging"
-bundle=$staging/kun-small-1
+bundle=$staging/kun-release
 for required in manifest.json store-roots cache-public-key kexec.tar.gz cache/nix-cache-info; do
   [[ -f $bundle/$required && ! -L $bundle/$required ]] || die "required bundle material is missing"
 done

@@ -156,6 +156,7 @@ let
       environment.systemPackages = [
         pkgs.nix
         pkgs.openssh
+        pkgs.iptables
         pkgs.bash
         pkgs.coreutils
         pkgs.gnutar

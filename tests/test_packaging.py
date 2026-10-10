@@ -31,8 +31,9 @@ def write_manifest(bundle, root, public):
     material = OPS.path_material([root], OPS.file_cache_uri(bundle / "cache"))[root]
     artifact = {"storePath": root, **material}
     manifest = {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "site": "fixture",
+        "topology": "small-1",
         "node": {"name": "fixture", "system": "x86_64-linux", "targetIdentity": "fixture"},
         "disk": {}, "network": {}, "ssh": {}, "software": {}, "infrastructure": {}, "compatibility": {},
         "artifacts": {role: artifact for role in ROLES},
@@ -72,7 +73,7 @@ class PackagingTests(unittest.TestCase):
         cls.marker = cls.temp / "packaged code ran"
         fixture_flake = cls.build_flake()
         cls.store_root = command("nix", "build", "--offline", "--no-link", "--print-out-paths", f"path:{fixture_flake}#test-small-1-system")
-        cls.base = cls.temp / "base" / "kun-small-1"
+        cls.base = cls.temp / "base" / "kun-release"
         cache = cls.base / "cache"
         cache.mkdir(parents=True)
         uri = OPS.file_cache_uri(cache, cls.secret)
@@ -83,11 +84,11 @@ class PackagingTests(unittest.TestCase):
         write_manifest(cls.base, cls.store_root, cls.public)
 
     def setUp(self):
-        self.case = self.temp / ("case " + uuid.uuid4().hex)
+        self.case = self.temp / ("case " + uuid.uuid4().hex) / "kun-release"
         shutil.copytree(self.base, self.case)
 
     def tearDown(self):
-        if self.case.exists(): OPS.remove_tree(self.case)
+        if self.case.parent.exists(): OPS.remove_tree(self.case.parent)
         self.marker.unlink(missing_ok=True)
 
     def args(self, *, public=None, import_store=False):
@@ -101,7 +102,7 @@ class PackagingTests(unittest.TestCase):
     def archive(self, source=None):
         archive = self.temp / ("archive " + uuid.uuid4().hex + ".tar.gz")
         with tarfile.open(archive, "w:gz") as tf:
-            tf.add(source or self.case, arcname="kun-small-1")
+            tf.add(source or self.case, arcname="kun-release")
         digest = archive.with_suffix(".sha256")
         digest.write_text(OPS.sha(archive) + "\n")
         self.addCleanup(archive.unlink, missing_ok=True)
@@ -131,8 +132,9 @@ class PackagingTests(unittest.TestCase):
         kexec-installer = kexec;
       };
       deploymentManifests.test-small-1 = {
-        schemaVersion = 1;
+        schemaVersion = 2;
         site = "fixture-build";
+        topology = "small-1";
         node = { name = "fixture"; system = "x86_64-linux"; targetIdentity = "fixture"; };
         disk = { };
         network = { };
@@ -224,6 +226,22 @@ class PackagingTests(unittest.TestCase):
         ], text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_v1_and_non_small_1_bundles_are_rejected(self):
+        manifest = OPS.load(self.case / "manifest.json")
+        for field, value in (("schemaVersion", 1), ("topology", "small-2")):
+            with self.subTest(field=field):
+                changed = manifest | {field: value}
+                OPS.dump(self.case / "manifest.json", changed)
+                with self.assertRaisesRegex(OPS.Error, "manifest shape or topology"):
+                    OPS.verify(self.args())
+        OPS.dump(self.case / "manifest.json", manifest)
+        archive = self.temp / ("v1-" + uuid.uuid4().hex + ".tar.gz")
+        with tarfile.open(archive, "w:gz") as tf:
+            tf.add(self.case, arcname="kun-small-1")
+        self.addCleanup(archive.unlink, missing_ok=True)
+        with self.assertRaisesRegex(OPS.Error, "archive member"):
+            OPS.validate_archive(archive)
+
     def test_wrong_key_and_missing_signature_fail_closed(self):
         other_secret = self.temp / ("other " + uuid.uuid4().hex)
         other_public = other_secret.with_suffix(".pub")
@@ -287,8 +305,8 @@ class PackagingTests(unittest.TestCase):
     def test_bootstrap_rejects_traversal_and_abnormal_nodes(self):
         archive = self.temp / ("unsafe " + uuid.uuid4().hex + ".tar.gz")
         with tarfile.open(archive, "w:gz") as tf:
-            info = tarfile.TarInfo("kun-small-1/../escape"); info.size = 1; tf.addfile(info, io.BytesIO(b"x"))
-            link = tarfile.TarInfo("kun-small-1/link"); link.type = tarfile.SYMTYPE; link.linkname = "/tmp/escape"; tf.addfile(link)
+            info = tarfile.TarInfo("kun-release/../escape"); info.size = 1; tf.addfile(info, io.BytesIO(b"x"))
+            link = tarfile.TarInfo("kun-release/link"); link.type = tarfile.SYMTYPE; link.linkname = "/tmp/escape"; tf.addfile(link)
         digest = archive.with_suffix(".sha256"); digest.write_text(OPS.sha(archive) + "\n")
         result = subprocess.run([str(ROOT / "tools" / "bootstrap.sh"), str(archive), str(digest), str(self.public_file)], env={**os.environ, "KUN_TEST_MARKER": str(self.marker)}, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         self.assertNotEqual(result.returncode, 0); self.assertFalse(self.marker.exists())
@@ -306,8 +324,8 @@ class PackagingTests(unittest.TestCase):
     def test_build_cli_publishes_verified_outputs_without_secret_material(self):
         flake = self.build_flake()
         delivery = self.case / "delivery"
-        archive = delivery / "kun-small-1.tar.gz"
-        digest = delivery / "kun-small-1.tar.gz.sha256"
+        archive = delivery / "kun-release.tar.gz"
+        digest = delivery / "kun-release.tar.gz.sha256"
         bootstrap = delivery / "deployment-bootstrap"
         staging_before = set(self.temp.glob("kun-release.*"))
 
@@ -344,8 +362,8 @@ class PackagingTests(unittest.TestCase):
 
         result = self.run_build(
             flake,
-            delivery / "kun-small-1.tar.gz",
-            delivery / "kun-small-1.tar.gz.sha256",
+            delivery / "kun-release.tar.gz",
+            delivery / "kun-release.tar.gz.sha256",
             delivery / "deployment-bootstrap",
         )
 

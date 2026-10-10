@@ -13,7 +13,7 @@ let
   lock = builtins.fromJSON (builtins.readFile ../flake.lock);
   expected = {
     nixpkgs = "567a49d1913ce81ac6e9582e3553dd90a955875f";
-    kun = "df804fe93b1ed6719031d43601ecc70f835a7dc2";
+    kun = "be072ec5bad2136356ad3922855b23c8fc410aaf";
     disko = "17d08c65c241b1d65b3ddf79e3fac1ddc870b0f6";
     "nixos-anywhere" = "bad98b0685cf47eaeadcaf6787da8b51cf025693";
     "nixos-images" = "aa38dbbdf0e955baef7e03dfc4265ae3fdac4808";
@@ -31,6 +31,8 @@ assert config.disko.devices.disk.system.device == inventory.disk.stablePath;
 assert config.services.kun.small.enable;
 assert config.services.kun.small.namespace == inventory.kun.namespace;
 assert config.services.kun.small.database == inventory.kun.database;
+assert releaseMetadata.schemaVersion == 2 && releaseMetadata.topology == "small-1";
+assert !(builtins.hasAttr "kun-maintenance-isolation" config.systemd.services);
 assert releaseMetadata.software.commit == expected.kun;
 assert releaseMetadata.compatibility.disk == inventory.disk;
 assert releaseMetadata.compatibility.network == inventory.network;
@@ -44,6 +46,11 @@ assert
 assert
   releaseMetadata.compatibility.database.packageStorePath
   == builtins.unsafeDiscardStringContext "${inputs.kun.packages.x86_64-linux.surrealdb}";
+assert releaseMetadata.compatibility.ost.module == "mod::ost";
+assert
+  releaseMetadata.compatibility.host.baseSha256 == builtins.hashFile "sha256" ../modules/base.nix;
+assert
+  releaseMetadata.compatibility.host.diskoSha256 == builtins.hashFile "sha256" ../modules/disko.nix;
 pkgs.runCommand "deployment-release-contract"
   {
     nativeBuildInputs = [

@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 
 OLD = "0af3d7aa2e52a54049d9f6487a9a0cc02709ac63"
-NEW = "df804fe93b1ed6719031d43601ecc70f835a7dc2"
+NEW = "be072ec5bad2136356ad3922855b23c8fc410aaf"
 
 
 def run(argv, *, capture=False, input=None, env=None):

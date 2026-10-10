@@ -2,7 +2,7 @@
   description = "KUN offline site deployment";
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/567a49d1913ce81ac6e9582e3553dd90a955875f";
-    kun.url = "git+file:///home/zky/project/kun?rev=df804fe93b1ed6719031d43601ecc70f835a7dc2";
+    kun.url = "git+file:///home/zky/project/kun?rev=be072ec5bad2136356ad3922855b23c8fc410aaf";
     disko = {
       url = "github:nix-community/disko/17d08c65c241b1d65b3ddf79e3fac1ddc870b0f6";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -41,6 +41,7 @@
           mkdir -p "$out/bin" "$out/share/kun-deployment"
           install -m 0555 ops.py "$out/share/kun-deployment/ops.py"
           install -m 0555 bootstrap.sh "$out/bin/deployment-bootstrap"
+          ln -s ${pkgs.python3}/bin/python3 "$out/bin/python3"
           makeWrapper ${pkgs.python3}/bin/python3 "$out/bin/deployment-ops" --add-flags "$out/share/kun-deployment/ops.py" --prefix PATH : ${
             pkgs.lib.makeBinPath [
               pkgs.coreutils
@@ -61,8 +62,9 @@
         nixosImagesNixpkgs = inputs.nixos-images.inputs.nixos-unstable.rev;
       };
       mkMetadata = inventory: kunPackage: commit: {
-        schemaVersion = 1;
+        schemaVersion = 2;
         site = inventory.site;
+        inherit (inventory) topology;
         node = inventory.node;
         inherit (inventory) disk network ssh;
         software = {
@@ -100,13 +102,9 @@
           };
           disk = inventory.disk;
           network = inventory.network;
-          maintenance = {
-            sourcePath = "modules/maintenance.nix";
-            sha256 = builtins.hashFile "sha256" ./modules/maintenance.nix;
-            targetSha256 = builtins.hashFile "sha256" ./tools/target.py;
+          host = {
             baseSha256 = builtins.hashFile "sha256" ./modules/base.nix;
             diskoSha256 = builtins.hashFile "sha256" ./modules/disko.nix;
-            runtime = inventory.kun;
           };
         };
       };

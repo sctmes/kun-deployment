@@ -1,5 +1,6 @@
 {
   site = "test-small-1";
+  topology = "small-1";
 
   node = {
     name = "kun-small-1";

@@ -55,6 +55,21 @@ let
           fsType = "ext4";
         };
         environment.systemPackages = [ check ];
+        systemd.services.deployment-g2 = {
+          wantedBy = [ "multi-user.target" ];
+          after = [ "multi-user.target" ];
+          serviceConfig.Type = "oneshot";
+          script = ''
+            status=0
+            ${check}/bin/deployment-g2-check || status=$?
+            cat /var/lib/deployment-g2/tests.log > /dev/ttyS0
+            cat /var/lib/deployment-g2/result.json > /dev/ttyS0
+            printf 'G2_GUEST_EXIT=%s\n' "$status" > /dev/ttyS0
+            sync
+            systemctl poweroff --no-block
+            exit "$status"
+          '';
+        };
         nix.settings.experimental-features = [
           "nix-command"
           "flakes"

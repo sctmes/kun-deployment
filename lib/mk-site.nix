@@ -16,7 +16,6 @@ inputs.nixpkgs.lib.nixosSystem {
     inputs.kun.nixosModules.kun-small
     ../modules/base.nix
     ../modules/disko.nix
-    ../modules/maintenance.nix
     (
       { lib, ... }:
       lib.mkIf (kunPackage != null) {

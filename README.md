@@ -1,16 +1,7 @@
 # kun-deployment
 
-KUN 站点 inventory、通用主机与磁盘配置、离线交付和维护流程。
+KUN site inventory, base host/disk configuration, and signed offline delivery for a single-node Small-1 RocksDB deployment. The KUN repository supplies the versioned application, database module, and runtime configuration.
 
-版本绑定的应用产物、初始化定义及运行适配由 KUN 仓库提供。
-本地仓库首先实现 Deployment-001 的 Small-1 离线生命周期；远端创建、发布及生产操作另行授权。
+The v2 `kun-release` package contains one Small-1 system and disko script, a strict-host-key nixos-anywhere installer, a kexec image, and build/verify tools. First installation uses the packaged native installer. Compatible updates and rollback use verified Nix closures, the system profile, and `switch-to-configuration switch`. Database writes survive software rollback. An incompatible rebuild requires an independently approved outage and manual clearing of the data directory.
 
-操作命令与信任边界见 [Small-1 offline runbook](docs/small-1-runbook.md)。
-构建命令会同时发布离线归档、归档 SHA-256 和独立 bootstrap；控制机无需预装本仓库的 Python 工具。
-
-打包验收包含本地 `release-contract` 和 PVE 测试 VM 内的真实 G2 测试，两者都必须通过。
-测试镜像不属于站点交付包，也不代表安装、更新或回滚已经验收；命令见 runbook 的 Packaging checks。
-
-剩余生命周期通过本地独立 NixOS 双 VM 验证，保留原 PVE G2 证据。
-`small-1-lifecycle-driver` 只构建测试驱动；必须另行运行并取得完整 G3–G5 结果。
-未完成的更新保持业务隔离，通过匹配旧包的 `rollback --recover` 人工恢复，不手工删除维护记录。
+See the [Small-1 offline runbook](docs/small-1-runbook.md) for the trust boundary, exact commands, failure handling, and local gates. G2 runs the packaging tests in a no-network local QEMU image. The final signed packages must also pass the separate offline lifecycle VM; building the test driver does not run that test. Production operation requires target-specific authorization.
