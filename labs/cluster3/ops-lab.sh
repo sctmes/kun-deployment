@@ -4,7 +4,9 @@ usage() {
   cat <<'USAGE'
 ops-lab list
 ops-lab build KUN_CHECKOUT NEW_BUILD_DIR
+ops-lab build-release KUN_CHECKOUT NEW_BUILD_DIR
 ops-lab bundle ARTIFACTS NEW_HANDOFF_DIR
+ops-lab bundle-release ARTIFACTS NEW_HANDOFF_DIR
 ops-lab verify HANDOFF_DIR
 ops-lab run HANDOFF_DIR STOCK_LIVE_ISO NEW_RESULTS_DIR NODE
 USAGE
@@ -15,7 +17,7 @@ absolute_dir() { (cd -- "$1" && pwd -P); }
 package="$KUN_LAB_KUN/environments/deployment/cluster3/package.sh"
 
 build() {
-  local checkout rev
+  local checkout rev action=$3
   checkout=$(absolute_dir "$1")
   rev=$(git -C "$checkout" rev-parse HEAD)
   [[ $rev == "$KUN_LAB_KUN_REV" ]] || fail "KUN checkout must match lock: $KUN_LAB_KUN_REV"
@@ -33,15 +35,15 @@ build() {
         echo "Existing directory is not a prepared build at this revision" >&2
         exit 1
       fi
-      "$p" build "$1"
-    ' -- "$work"
+      "$p" "$2" "$1"
+    ' -- "$work" "$action"
   )
 }
 
 bundle() (
-  local artifacts out secret
+  local artifacts out secret profile=$3
   artifacts=$(absolute_dir "$1")
-  grep -Fxq 'profile=experimental-dev' "$artifacts/provenance.txt" || fail 'experimental build profile required'
+  grep -Fxq "profile=$profile" "$artifacts/provenance.txt" || fail "expected $profile build profile"
   grep -Fxq "kun=$KUN_LAB_KUN_REV" "$artifacts/provenance.txt" || fail 'artifacts do not match the locked KUN revision'
   (cd "$artifacts"; sha256sum --strict --check SHA256SUMS)
   mkdir -- "$2"
@@ -86,8 +88,9 @@ run() {
 
 case "${1:-}" in
   list) [[ $# == 1 ]] || fail 'list takes no arguments'; usage; printf 'KUN revision: %s\nScenarios: cut node 1, 2, or 3 holding both VIP and PD leadership; then lose/restore quorum.\n' "$KUN_LAB_KUN_REV" ;;
-  build) [[ $# == 3 ]] || { usage >&2; exit 2; }; build "$2" "$3" ;;
-  bundle) [[ $# == 3 ]] || { usage >&2; exit 2; }; bundle "$2" "$3" ;;
+  build|build-release) [[ $# == 3 ]] || { usage >&2; exit 2; }; build "$2" "$3" "$1" ;;
+  bundle) [[ $# == 3 ]] || { usage >&2; exit 2; }; bundle "$2" "$3" experimental-dev ;;
+  bundle-release) [[ $# == 3 ]] || { usage >&2; exit 2; }; bundle "$2" "$3" release-candidate ;;
   verify) [[ $# == 2 ]] || { usage >&2; exit 2; }; verify "$2" ;;
   run) [[ $# == 5 ]] || { usage >&2; exit 2; }; run "$2" "$3" "$4" "$5" ;;
   *) usage >&2; exit 2 ;;

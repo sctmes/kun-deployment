@@ -12,7 +12,7 @@
       inputs.disko.follows = "disko";
     };
     kun = {
-      url = "git+ssh://git@github.com/sctmes/kun.git?ref=feat/issue-22-offline-deployment&rev=5830682e2d143d3be62b530a5da81e013bd5dfe3";
+      url = "git+ssh://git@github.com/sctmes/kun.git?ref=feat/issue-22-offline-deployment&rev=e7984a0e3d6aab6d7e32fb23900d833215bde891";
       flake = false;
     };
   };

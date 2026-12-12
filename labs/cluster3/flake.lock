@@ -45,17 +45,17 @@
     "kun": {
       "flake": false,
       "locked": {
-        "lastModified": 1797071782,
-        "narHash": "sha256-I2vBGNCPwPySAE3JeNIbwN1Y+fecxCRQDeYaQtpOpBY=",
+        "lastModified": 1797083421,
+        "narHash": "sha256-RzANHYQmH6WiPj+KbDz0bUMVVQ7PuxwH5f1QxLk/L7s=",
         "ref": "feat/issue-22-offline-deployment",
-        "rev": "5830682e2d143d3be62b530a5da81e013bd5dfe3",
-        "revCount": 230,
+        "rev": "e7984a0e3d6aab6d7e32fb23900d833215bde891",
+        "revCount": 231,
         "type": "git",
         "url": "ssh://git@github.com/sctmes/kun.git"
       },
       "original": {
         "ref": "feat/issue-22-offline-deployment",
-        "rev": "5830682e2d143d3be62b530a5da81e013bd5dfe3",
+        "rev": "e7984a0e3d6aab6d7e32fb23900d833215bde891",
         "type": "git",
         "url": "ssh://git@github.com/sctmes/kun.git"
       }
