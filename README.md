@@ -14,3 +14,5 @@ KUN 站点 inventory、通用主机与磁盘配置、离线交付和维护流程
 剩余生命周期通过本地独立 NixOS 双 VM 验证，保留原 PVE G2 证据。
 `small-1-lifecycle-driver` 只构建测试驱动；必须另行运行并取得完整 G3–G5 结果。
 未完成的更新保持业务隔离，通过匹配旧包的 `rollback --recover` 人工恢复，不手工删除维护记录。
+
+Cluster-3 的可复现演练独立于现有 Small-1 部署，见 [按需运行说明](labs/cluster3/README.md)。这是隔离 VM 实验，不会触发 CI 或连接现场。
