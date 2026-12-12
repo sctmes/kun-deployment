@@ -8,6 +8,7 @@ import shlex
 import signal
 import socket
 import subprocess as sub
+import tempfile
 import time
 import threading
 
@@ -143,7 +144,7 @@ class Node:
     def start_qemu(self, live):
         self.generation += 1
         pt = port()
-        serial = self.dir / ("console" + str(self.generation))
+        serial = socket_dir / f"n{self.index}-{self.generation}"
         args = [q+"qemu-system-x86_64", "-enable-kvm", "-m", "6144", "-smp", "4", "-display", "none",
                 "-monitor", "none", "-no-reboot", "-serial", f"unix:{serial},server=on,wait=on",
                 "-drive", f"file={self.disk},format=qcow2,if=virtio",
@@ -282,7 +283,11 @@ class Node:
             self.console = None
         self.proc = None
 
-switch_socket = run / "isolated-l2"
+# Unix-domain socket addresses have a short fixed limit. Keep them independent
+# of the caller's results path, and private to this process's lab run.
+socket_workspace = tempfile.TemporaryDirectory(prefix="kun-c3-", dir="/tmp")
+socket_dir = p.Path(socket_workspace.name)
+switch_socket = socket_dir / "lan"
 nodes = []
 switch = None
 
@@ -292,7 +297,11 @@ signal.signal(signal.SIGTERM, interrupt)
 try:
     with (run / "switch.log").open("w") as err:
         switch = sub.Popen([switch_bin, "-s", str(switch_socket)], stdin=sub.PIPE, stdout=sub.DEVNULL, stderr=err)
-    until(lambda: (switch_socket/"ctl").exists(), 15)
+    def switch_ready():
+        if switch.poll() is not None:
+            raise RuntimeError(f"vde_switch exited with status {switch.returncode}; consult switch.log")
+        return (switch_socket / "ctl").exists()
+    until(switch_ready, 15)
     nodes = [Node(index,target) for index,target in zip((1,2,3,10),targets)]
     node1,node2,node3,ims = nodes
     # One stock ISO reused serially. The fourth install is only the synthetic IMS client.
@@ -355,3 +364,4 @@ finally:
     for n in nodes:
         n.crash()
     stop(switch)
+    socket_workspace.cleanup()
