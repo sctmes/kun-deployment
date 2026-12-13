@@ -3,6 +3,10 @@
 在 Linux x86_64 控制端用 Nix、KVM 和可用磁盘空间运行。不挂 CI、不需要
 116 上的旧构建和实验目录；不要在现场主机上运行。本入口只覆盖 Cluster-3
 实验构建，现有 Small-1 和真实站点不变。
+VM 启动、控制台和隔离交换机由锁定版本的 NixOS 测试驱动负责。演练仍经
+原版安装介质的内核和 initrd 启动，再由 `nixos-anywhere` 经 SSH 从签名缓存
+装入空盘。这里不使用测试驱动的来宾后门或宿主 Nix store 共享，也不声称
+覆盖实机的 USB/固件引导。
 
     nix run ./labs/cluster3#ops-lab -- list
 

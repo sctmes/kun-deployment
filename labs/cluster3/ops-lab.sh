@@ -79,11 +79,18 @@ run() {
   verify "$out"
   mkdir -- "$3"
   results=$(absolute_dir "$3")
-  KUN_LAB_RESULTS="$results" \
-  KUN_LAB_BUNDLE="$out/bundle" KUN_LAB_ROOTS="$out/expected-roots" \
-  KUN_LAB_PUBLIC_KEY="$out/trust.pub" KUN_LAB_COMPONENT_HASHES="$out/component-sha256" \
-  KUN_LAB_ISO="$iso" \
-    "$KUN_LAB_DRIVER" -u "$KUN_LAB_SOURCE/driver.py" "$4" 2>&1 | tee "$results/scenario.log"
+  (
+    # Keep upstream Unix sockets private and short even for deep result paths.
+    XDG_RUNTIME_DIR=$(mktemp -d /tmp/kun-c3-XXXXXXXX)
+    export XDG_RUNTIME_DIR
+    trap 'rm -rf -- "$XDG_RUNTIME_DIR"' EXIT
+    unset PYTHONOPTIMIZE
+    KUN_LAB_RESULTS="$results" KUN_LAB_FAULT_NODE="$4" \
+    KUN_LAB_BUNDLE="$out/bundle" KUN_LAB_ROOTS="$out/expected-roots" \
+    KUN_LAB_PUBLIC_KEY="$out/trust.pub" KUN_LAB_COMPONENT_HASHES="$out/component-sha256" \
+    KUN_LAB_ISO="$iso" \
+      "$KUN_LAB_DRIVER" --config "$KUN_LAB_DRIVER_CONFIG" -o "$results" 2>&1 | tee "$results/scenario.log"
+  )
 }
 
 case "${1:-}" in

@@ -26,6 +26,14 @@
       stockLive = (pkgs.nixos [
         "${nixpkgs}/nixos/modules/installer/cd-dvd/installation-cd-minimal.nix"
       ]).config.system.build.isoImage;
+      testDriverConfig = pkgs.writeText "kun-cluster3-test-driver.json" (builtins.toJSON {
+        vms = { };
+        containers = { };
+        vlans = [ 1 ];
+        global_timeout = 1200;
+        enable_ssh_backdoor = false;
+        test_script = "${self}/driver.py";
+      });
       app = pkgs.writeShellApplication {
         name = "ops-lab";
         runtimeInputs = with pkgs; [
@@ -38,12 +46,12 @@
           export KUN_LAB_DISKO="${disko}"
           export KUN_LAB_KUN="${kun}"
           export KUN_LAB_KUN_REV="${kun.rev}"
-          export KUN_LAB_DRIVER="${pkgs.python3}/bin/python3"
+          export KUN_LAB_DRIVER="${pkgs.nixos-test-driver.override { qemu_pkg = pkgs.qemu_test; }}/bin/nixos-test-driver"
+          export KUN_LAB_DRIVER_CONFIG="${testDriverConfig}"
           export KUN_LAB_QEMU="${pkgs.qemu_test}/bin"
           export KUN_LAB_SSHPASS="${pkgs.sshpass}/bin/sshpass"
           export KUN_LAB_INSTALLER="${strictInstaller}/bin/nixos-anywhere"
           export KUN_LAB_OPENSSL="${pkgs.openssl}/bin/openssl"
-          export KUN_LAB_VDE="${pkgs.vde2}/bin/vde_switch"
           export KUN_LAB_BSDTAR="${pkgs.libarchive}/bin/bsdtar"
           ${builtins.readFile ./ops-lab.sh}
         '';

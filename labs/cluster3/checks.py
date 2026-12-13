@@ -1,14 +1,13 @@
 import json
 import shlex
-import sys
+import os
 import time
 
-start_all()
 members = [node1, node2, node3]
 ims.wait_for_unit("multi-user.target")
 assert ims.succeed("sha256sum $(command -v ikun)").split()[0] == artifact_hashes["ikun"]
 print("VERIFIED rebuilt iKUN client", flush=True)
-fault_target=members[int(sys.argv[1])-1]
+fault_target=members[int(os.environ["KUN_LAB_FAULT_NODE"])-1]
 healthy=[n for n in members if n is not fault_target]
 for n in members + [ims]:
     n.wait_for_unit("multi-user.target")
