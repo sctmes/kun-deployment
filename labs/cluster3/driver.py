@@ -342,18 +342,31 @@ try:
     # Ensures KUN requests are actually making database progress after quorum returns.
     ims.succeed(ikun("store",vip,"after-quorum-control",*args))
     q = 'curl -fsS -m 10 -H "Surreal-NS: kun" -H "Surreal-DB: cluster_lab" -H "Accept: application/json" --data-binary @- http://127.0.0.1:8000/sql'
+    def batch_state(n, batch):
+        sql = f"SELECT VALUE id FROM `store-{batch}`; SELECT VALUE id FROM ONLY scaling_factors:['{batch}'];"
+        out = n.succeed("printf '%s\\n' " + shlex.quote(sql) + " | " + q)
+        rows, factors = json.loads(out)
+        if rows["status"] == "OK":
+            assert isinstance(rows["result"], list), (n.hostname, batch, rows)
+            count = len(rows["result"])
+        else:
+            assert rows["status"] == "ERR" and rows.get("kind") == "NotFound" and ("store-"+batch) in rows["result"], (n.hostname,batch,rows)
+            count = 0
+        assert factors["status"] == "OK", (n.hostname,batch,factors)
+        return count, factors["result"] is not None
+
     for n in (new_primary, cold):
         reject_physical(n)
         n.wait_until_succeeds("curl -fsS -m 3 http://127.0.0.1:10584/health/ready", 75)
-        # Check exact dynamic table and typed scaling record for both unique requests.
+        # The early Store was sent only once. Report its actual state, not an inference from the client.
+        count, scaled = batch_state(n, early)
+        print("EARLY_STORE_READBACK", n.hostname, "rows", count, "scaling_record", scaled, flush=True)
+        if early_ok:
+            assert (count, scaled) == (4, True), (n.hostname, count, scaled)
         for batch in ("minority-proof","minority-direct"):
-            sql = f"SELECT VALUE id FROM `store-{batch}`; SELECT VALUE id FROM ONLY scaling_factors:['{batch}'];"
-            out = n.succeed("printf '%s\\n' " + shlex.quote(sql) + " | " + q)
-            rows,factors=__import__("json").loads(out)
-            assert (rows["status"]=="OK" and rows["result"]==[]) or (rows["status"]=="ERR" and rows.get("kind")=="NotFound" and ("store-"+batch) in rows["result"]), (n.hostname,batch,rows)
-            assert factors["status"]=="OK" and factors["result"] is None, (n.hostname,batch,factors)
+            assert batch_state(n, batch) == (0, False), (n.hostname, batch)
     print("PASS: quorum recovered, control Store succeeded and both unique minority records/derived state absent before any replay",flush=True)
-    print("PASS: signed blank-disk Cluster-3 installation and fault rehearsal",flush=True)
+    print("FUNCTIONAL_RECOVERY PASS: signed blank-disk Cluster-3 installation and fault rehearsal",flush=True)
 except BaseException:
     for n in nodes:
         if n.proc and n.proc.poll() is None and hasattr(n,"known"):

@@ -1,6 +1,7 @@
 import json
 import shlex
 import sys
+import time
 
 start_all()
 members = [node1, node2, node3]
@@ -102,7 +103,6 @@ before_node = owner()
 ims.succeed(ikun("store", vip, "cluster-proof", *(part for i in range(4) for part in battery(i))))
 vectors(before_node, 4)
 before_capacity = predict()
-import time
 assert before_node is fault_target
 pd="http://"+healthy[0].ip+":2379"
 leader="pd"+str(fault_target.index)
@@ -111,10 +111,53 @@ pdcheck="curl -fsS -m 4 "+pd+"/pd/api/v1/leader | jq -er .name"
 if control.succeed(pdcheck).strip()!=leader:
     control.succeed("pd-ctl -u "+pd+" member leader transfer "+leader)
 assert control.wait_until_succeeds("test \"$("+pdcheck+")\" = "+leader,30)
+# Node 1 is the combined-loss case. Other node runs keep their natural placement.
+if fault_target is node1:
+    def pd_json(endpoint):
+        return json.loads(control.succeed("curl -fsS -m 4 " + shlex.quote(pd + "/pd/api/v1/" + endpoint)))
+
+    addresses = {f"{n.ip}:20160" for n in members}
+    stores = {row["store"]["address"]: int(row["store"]["id"]) for row in pd_json("stores")["stores"]}
+    assert set(stores) == addresses, stores
+    target_store = stores[f"{node1.ip}:20160"]
+
+    def region_leaders():
+        rows = pd_json("regions")["regions"]
+        assert rows, "refusing to cut without any TiKV regions"
+        for r in rows:
+            assert {int(peer["store_id"]) for peer in r["peers"] if peer.get("role_name", "Voter") == "Voter"} == set(stores.values()), r["id"]
+        return {int(r["id"]): int(r.get("leader", {}).get("store_id", 0)) for r in rows}
+
+    for region, current in region_leaders().items():
+        if current != target_store:
+            control.succeed(f"pd-ctl -u {shlex.quote(pd)} operator add transfer-leader {region} {target_store}")
+    deadline = time.monotonic() + 70
+    stable_since = None
+    while True:
+        placements = region_leaders()
+        pending = pd_json("operators")
+        assert pending is None or isinstance(pending, list), pending
+        now = time.monotonic()
+        if not pending and all(store == target_store for store in placements.values()):
+            stable_since = stable_since if stable_since is not None else now
+            if now - stable_since >= 5:
+                break
+        else:
+            stable_since = None
+        if now >= deadline:
+            raise RuntimeError(f"refusing to cut: TiKV regions not settled on node 1: {placements}, pending={pending}")
+        time.sleep(0.6)
+    assert control.succeed(pdcheck).strip() == leader and owner() is fault_target
+    placements = region_leaders()
+    assert all(store == target_store for store in placements.values()) and not pd_json("operators"), placements
+    print("PRE_CUT_TIKV_LEADERS", target_store, placements, flush=True)
+
 print("PASS: fault target holds both VIP and PD leadership",fault_target.hostname,flush=True)
-print("CUT_WALL",time.time(),flush=True)
+cut_wall = time.time()
+print("CUT_WALL",cut_wall,flush=True)
 before_node.crash()
 cut=time.monotonic()
+print("CUT_PROCESS_EXIT_WALL",time.time(),flush=True)
 time.sleep(max(0,35-(time.monotonic()-cut)))
 early="early-after-cut"
 print("EARLY STORE SEND",round(time.monotonic()-cut,2),flush=True)
@@ -127,8 +170,9 @@ if ret == 0:
     if isinstance(j,dict):j=[j]
     print("EARLY IMMEDIATE PREDICT",round(time.monotonic()-cut,2),ret,j,flush=True)
     early_ok = ret==0 and len(j)==1 and j[0]["capacity"]==before_capacity and j[0]["ng_type"] is None
+print("FIXED_EARLY_PROBE", "PASS" if early_ok else "FAIL", flush=True)
 if not early_ok:
-    print("FAIL: fixed early probe; continuing only to isolate other acceptance gates",flush=True)
+    print("Fixed early probe missed; continuing the independent functional checks without replaying that batch",flush=True)
 
 wait_vip()
 survivors = [n for n in members if n is not before_node]
@@ -140,6 +184,14 @@ for n in survivors:
     vectors(n,5)
 predict()
 print("PASS: active VM crashed; same VIP served old Predict, new Store, real OST derivation, and subsequent Predict")
+
+# Obtain timing evidence from existing journals, after the fixed early request.
+for n in survivors:
+    journal = f"journalctl -b --since @{int(cut_wall)-5} --no-pager -o short-unix -u lab-pd -u lab-tikv -u lab-surreal -u lab-kun -u lab-vip"
+    status, output = n.execute(journal, timeout=20)
+    (run / f"{n.hostname}-failover.journal.txt").write_text(output)
+    print("FAILOVER_JOURNAL", n.hostname, status, len(output), flush=True)
+
 
 # A new query process on a survivor, not just warm reconnect after the fault.
 cold = next(n for n in survivors if n is not new_primary)
