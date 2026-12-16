@@ -17,7 +17,7 @@ let
     buildInputs = [ pkgs.stdenv.cc.cc.lib ];
     dontUnpack = true;
     installPhase = ''
-      tar -xf "$src"
+      tar --no-same-owner -xf "$src"
       install -Dm755 surreal "$out/bin/surreal"
     '';
   };
