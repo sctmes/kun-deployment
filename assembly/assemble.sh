@@ -33,9 +33,9 @@ for name in kun order_statistics.surli extension.surql; do
 done
 export KUN_RUNTIME_DIRECTORY="$work/runtime"
 echo "Preparing NixOS, disk layout and installer for test-small-1..." >&2
-roots=$(nix --extra-experimental-features 'nix-command flakes' build --impure --no-link \
+roots=$(timeout 45m nix --extra-experimental-features 'nix-command flakes' build --impure --no-link \
   --print-out-paths --option accept-flake-config false --option connect-timeout 20 \
-  --option stalled-download-timeout 90 --expr \
+  --expr \
   '(builtins.getFlake ("path:" + builtins.getEnv "KUN_ASSEMBLY_FLAKE")).lib.small1
     (builtins.path { path = /. + builtins.getEnv "KUN_RUNTIME_DIRECTORY"; name = "kun-runtime-input"; })')
 {
