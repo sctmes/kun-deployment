@@ -29,6 +29,14 @@
           inherit nixpkgs disko inventory nodeName;
           additionalModules = [ (import ./witnessed-replication.nix { inherit inventory nodeName; }) ];
         };
+      lib.ningfuCandidate = { inventory, nodeName, runtime }:
+        import ./ningfu-hardware.nix {
+          inherit nixpkgs disko inventory nodeName;
+          additionalModules = [
+            (import ./witnessed-replication.nix { inherit inventory nodeName; })
+          ] ++ lib.optional (inventory.nodes.${nodeName}.role == "data")
+            (import ./witnessed-business.nix { inherit runtime; });
+        };
       lib.small1 = runtime:
         let node = import ./small1.nix { inherit nixpkgs disko pkgs runtime; };
         in pkgs.linkFarm "kun-small1-assembly-roots" [
