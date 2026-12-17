@@ -49,7 +49,7 @@ sudo nmcli con up kun-install
 ip -br addr show enp3s0</code></pre>
     </details>
     <h3>在笔记本运行安装器</h3>
-    <p>请技术同事提前提供本次节点清单、核对过的 SSH 主机记录（known_hosts）和运维公钥（.pub）。在服务器控制台执行 <code>passwd</code> 为当前 <code>nixos</code> 用户设置临时密码，只在安装器提示时输入。</p>
+    <p>出发前请技术同事提供节点清单和运维公钥（.pub）。服务器从 U 盘启动并设好 IP 后，再对照服务器控制台核对本次启动的 SSH 主机指纹，在笔记本保存为安装器使用的 <code>known_hosts</code> 文件。若重启了 U 盘系统，重新核对，不沿用未经确认的记录。在服务器控制台执行 <code>passwd</code> 为当前 <code>nixos</code> 用户设置临时密码，只在安装器提示时输入。</p>
     <details><summary>查看笔记本上的安装命令</summary>
       <p>进入安装包所在目录。下方以 server-01 为例，先换成实际地址及已准备好的文件；安装其他节点时同时换包名和节点名。看到脚本显示的系统盘后，核对无误才输入节点名确认。</p>
       <pre><code>tar --zstd -xOf ningfu-phase1-server-01.tar.zst install.sh &gt; install.sh
