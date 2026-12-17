@@ -3,9 +3,72 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>KUN 离线装机</title>
+  <meta name="theme-color" content="#101010">
+  <meta name="description" content="KUN 现场装机入口：准备笔记本、选择机器、生成安装包，并按步骤离线安装。">
+  <title>KUN · 离线装机</title>
   <link data-trunk rel="rust" data-bin="kun-deployment-web">
   <link data-trunk rel="css" href="style.css">
 </head>
-<body></body>
+<body>
+<a class="skip" href="#prepare">跳到制包</a>
+<header class="top"><div class="shell nav">
+  <a class="brand" href="https://kun.bigdick.live/">Kun<span>装机</span></a>
+  <nav aria-label="页面导航"><a href="#prepare">制包</a><a href="#install">安装</a><a href="#help">排错</a></nav>
+</div></header>
+<main class="shell">
+  <section class="hero">
+    <p class="eyebrow">KUN / 部署指南</p><h1>KUN 离线装机</h1>
+    <p>先联网制包，再用同一台笔记本到现场装机。<br>服务器不用连互联网，制包不用登录 GitHub。</p>
+    <a class="primary" href="#prepare">开始制包 →</a>
+  </section>
+  <ol class="steps" aria-label="装机流程">
+    <li><a href="#prepare"><b>01</b> 办公室制包</a></li>
+    <li><a href="#install"><b>02</b> 现场安装</a></li>
+    <li><a href="#check"><b>03</b> 拔盘重启</a></li>
+  </ol>
+  <section class="chapter" id="prepare">
+    <p class="eyebrow">01 / 联网准备</p><h2>准备安装包</h2>
+    <p>用你到现场也会带的工作笔记本。Windows 打开已装好 Nix 的 WSL2 终端；Linux 直接打开终端。手机可看指南，不能执行制包。</p>
+    <details><summary>第一次准备笔记本？</summary>
+      <p>请技术同事提前准备好 x86-64 Linux 或 Windows 的 WSL2 环境，以及下列工具。把命令粘贴进终端，只检查、不安装；每一项都应返回路径。还要提前确认你能使用笔记本的 sudo。</p>
+      <pre><code>command -v nix bash tar zstd ssh ssh-keygen sudo</code></pre>
+    </details>
+    <div id="selector"><noscript>请在浏览器开启 JavaScript 后再生成命令。</noscript></div>
+    <p class="hint">制包只在笔记本产生文件，不会写服务器磁盘。发布页的约 3 MB 文件会自动下载，不是完整安装包，不用手动下载或解压。</p>
+  </section>
+  <section class="chapter" id="install">
+    <p class="eyebrow">02 / 到现场</p><h2>用安装包离线装机</h2>
+    <aside class="warning"><strong>安装会清空指定系统盘。</strong> 只在约定的维护窗口操作。节点、地址或磁盘对不上就停。宁福专用包不能装到公司测试机。</aside>
+    <h3>用 U 盘启动，接到同一条网</h3>
+    <p>用标准 NixOS 安装 U 盘以 UEFI 启动。笔记本和服务器接同一现场 LAN，分别使用分配好的固定地址。只做同网段离线安装时，不用填网关或 DNS。</p>
+    <details><summary>在服务器上设置固定 IP</summary>
+      <p>在服务器控制台执行。先看哪块网卡插着网线。下面网卡名、地址和掩码只是例子，用本次节点清单上的值替换，再看最后一行是否显示正确地址。</p>
+      <pre><code>nmcli device status
+sudo nmcli con add type ethernet ifname enp3s0 con-name kun-install ipv4.method manual ipv4.addresses 192.0.2.20/24
+sudo nmcli con up kun-install
+ip -br addr show enp3s0</code></pre>
+    </details>
+    <h3>在笔记本运行安装器</h3>
+    <p>请技术同事提前提供本次节点清单、核对过的 SSH 主机记录（known_hosts）和运维公钥（.pub）。在服务器控制台执行 <code>passwd</code> 为当前 <code>nixos</code> 用户设置临时密码，只在安装器提示时输入。</p>
+    <details><summary>查看笔记本上的安装命令</summary>
+      <p>进入安装包所在目录。下方以 server-01 为例，先换成实际地址及已准备好的文件；安装其他节点时同时换包名和节点名。看到脚本显示的系统盘后，核对无误才输入节点名确认。</p>
+      <pre><code>tar --zstd -xOf ningfu-phase1-server-01.tar.zst install.sh &gt; install.sh
+bash install.sh ningfu-phase1-server-01.tar.zst 192.0.2.20 ./verified_known_hosts server-01 ./operator.pub</code></pre>
+      <p>工具会自动导入离线包。不用手工解压整包、现场下载 Nix 依赖或给安装包验签。核对 SSH 主机记录是为了确认连的是对的机器。</p>
+    </details>
+  </section>
+  <section class="chapter" id="check">
+    <p class="eyebrow">03 / 装完后</p><h2>拔掉 U 盘，从系统盘启动</h2>
+    <p>看到完成提示后，关闭服务器、拔掉安装 U 盘，再开机。用笔记本按节点清单上的固定地址连回，确认系统正常启动、能登录。数据副本和业务入口由技术负责人接手，不要自行启用 VIP。</p>
+  </section>
+  <section class="chapter" id="help">
+    <p class="eyebrow">帮助</p><h2>遇到问题怎么办？</h2>
+    <details><summary>下不了组件，或制不出包</summary><p>确认笔记本仍联网，保存终端第一条报错。不用先去注册 GitHub。如提示输出文件已存在，在空目录重新复制命令，不要覆盖来源不明的包。</p></details>
+    <details><summary>连不上机器，或提示磁盘不匹配</summary><p>检查网线和两边固定地址。SSH 身份、节点或磁盘不匹配就停，不忽略提示、不换盘去试。</p></details>
+    <details id="office"><summary>本轮只在公司验一台测试机</summary><p>先用工作笔记本按「宁福一期 → server-01」制包，验证公司网络可以下载和构建；<strong>不要拿这个包安装公司机</strong>。把制包结果、测试机的系统盘稳定名称和容量、网卡名、两端测试地址回给技术负责人，拿到公司测试机专用包后，再在隔离网段安装。只验安装、拔 U 盘重启、连回和一次 KUN 基本检查。</p></details>
+    <p>反馈时写明卡在哪一步、附第一条报错；成功就回文件名或「拔盘后能启动、能连回」。不要贴密码或私钥。</p>
+  </section>
+</main>
+<footer class="shell"><a href="https://kun.bigdick.live/">KUN 产品网站</a><a href="https://github.com/sctmes/kun-deployment/releases/tag/runtime-3.0.0-rc.1">版本说明</a></footer>
+</body>
 </html>

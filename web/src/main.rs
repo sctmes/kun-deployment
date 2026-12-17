@@ -1,3 +1,4 @@
+use wasm_bindgen::JsCast;
 use leptos::prelude::*;
 
 struct Site {
@@ -43,9 +44,7 @@ fn App() -> impl IntoView {
     let (feedback, set_feedback) = signal("");
     let cmd = move || command(RELEASE, &site.get(), &node.get());
     view! {
-        <main>
-            <h1>"KUN 离线装机"</h1>
-            <p>"先选站点和机器，在已安装 Nix 的 x86_64 Linux 或 WSL2 上组装离线包。制包不会写服务器磁盘。"</p>
+        <div class="command-panel">
             <label for="site">"站点"</label>
             <select id="site" on:change=move |ev| {
                 set_site.set(event_target_value(&ev)); set_node.set(String::new()); set_feedback.set("");
@@ -74,20 +73,21 @@ fn App() -> impl IntoView {
                             let ok = if let Some(window) = web_sys::window() {
                                 wasm_bindgen_futures::JsFuture::from(window.navigator().clipboard().write_text(&text)).await.is_ok()
                             } else { false };
-                            set_feedback.set(if ok { "已复制" } else { "复制失败，请手动选中命令复制。" });
+                            set_feedback.set(if ok { "已复制，去终端粘贴并回车。" } else { "复制失败，请手动选中命令复制。" });
                         });
                     }>"复制命令"</button>
                     <p role="status">{feedback}</p>
                 }.into_any()
             } else {
-                view! { <p>"请选择要准备的机器。"</p> }.into_any()
+                view! { <p>"选好站点和机器后，这里会显示可复制的命令。"</p> }.into_any()
             }}
-        </main>
+        </div>
     }
 }
 
 fn main() {
-    leptos::mount::mount_to_body(App);
+    let target = web_sys::window().unwrap().document().unwrap().get_element_by_id("selector").unwrap();
+    leptos::mount::mount_to(target.unchecked_into(), App).forget();
 }
 
 #[cfg(test)]
