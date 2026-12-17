@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>KUN 离线装机</title>
+
+<script type="module">
+import init, * as bindings from '/kun-deployment/kun-deployment-web-9f63b5f2f392f48e.js';
+const wasm = await init({ module_or_path: '/kun-deployment/kun-deployment-web-9f63b5f2f392f48e_bg.wasm' });
+
+
+window.wasmBindings = bindings;
+
+
+dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
+
+</script>
+  <link rel="stylesheet" href="/kun-deployment/style-d0973b05af2f5719.css" integrity="sha384-hENUeGlzsypSuGDvWyQYBR3NV4P88iltzyO27XDa155O6GWhtpV8LpSa8rqGG64P"/>
+<link rel="modulepreload" href="/kun-deployment/kun-deployment-web-9f63b5f2f392f48e.js" crossorigin="anonymous" integrity="sha384-D8CoekEJ994uWcPBlpfuZzFvSGheeWHlLyy6JNtKioHRXrY9v0eyhajUC59ue9iu"><link rel="preload" href="/kun-deployment/kun-deployment-web-9f63b5f2f392f48e_bg.wasm" crossorigin="anonymous" integrity="sha384-JB45OjlSHSjEOS29ox1Q+DaYantTwETxCnjXg5rRBXEqbBQuif/oKBnzh1xfDRZ2" as="fetch" type="application/wasm"></head>
+<body></body>
+</html>
