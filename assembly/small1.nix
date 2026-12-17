@@ -27,7 +27,14 @@ let
   sql = pkgs.writeText "kun-init.surql" (
     ''DEFINE BUCKET OVERWRITE ost_modules BACKEND "file:${ost}";''
     + "\n"
-    + builtins.readFile (runtime + "/extension.surql")
+    # The release artifact carries its Docker import preamble. This NixOS
+    # service already defines the bucket against the installed OST path.
+    + (pkgs.lib.concatStringsSep "\n" (builtins.filter (
+      line:
+      let statement = pkgs.lib.removePrefix " " line;
+      in statement != "OPTION IMPORT;"
+        && statement != ''DEFINE BUCKET OVERWRITE ost_modules BACKEND "file:/modules";''
+    ) (pkgs.lib.splitString "\n" (builtins.readFile (runtime + "/extension.surql")))))
     + "\n"
   );
   lifecycle = pkgs.writeShellScript "kun-init" ''
