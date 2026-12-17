@@ -24,3 +24,11 @@ credentials, or write a target disk. It emits a closure export and a list
 of system, disk and installer roots; no site-level key or checksum is
 required. The output is published only once it is complete. This prototype
 does not define field installation, laptop/WSL2 acceptance or rollback.
+
+## Ningfu installation baseline (evaluation only)
+
+`lib.ningfuHardware` takes the site inventory and a node name. It declares
+the SSD-only install layout and fixed interface addresses. It does not
+configure the HDD/data replica, witness arbitration, VIP, routing, KUN or
+maintenance access, and is not exposed by `kun-assemble` or Pages. Do not
+apply it to a field server.

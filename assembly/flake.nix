@@ -21,6 +21,8 @@
       });
       inherit (pkgs) lib;
     in {
+      lib.ningfuHardware = { inventory, nodeName }:
+        import ./ningfu-hardware.nix { inherit nixpkgs disko inventory nodeName; };
       lib.small1 = runtime:
         let node = import ./small1.nix { inherit nixpkgs disko pkgs runtime; };
         in pkgs.linkFarm "kun-small1-assembly-roots" [
