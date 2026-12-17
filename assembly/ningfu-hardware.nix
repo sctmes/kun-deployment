@@ -1,5 +1,5 @@
 # Installation baseline only: no KUN, DRBD, SSH credentials, or VIP.
-{ nixpkgs, disko, inventory, nodeName }:
+{ nixpkgs, disko, inventory, nodeName, additionalModules ? [ ] }:
 let
   lib = nixpkgs.lib;
   node = inventory.nodes.${nodeName} or (throw "Unknown Ningfu node: ${nodeName}");
@@ -31,5 +31,5 @@ nixpkgs.lib.nixosSystem {
       networking.interfaces = interfaces;
       system.stateVersion = "26.11";
     }
-  ];
+  ] ++ additionalModules;
 }
