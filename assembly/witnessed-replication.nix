@@ -1,16 +1,16 @@
-# Staged unit and firewall only. Initialising backing volumes and starting
+# Replication and firewall. Initialising backing volumes and enrolling
 # replication are separate explicit operations, not effects of installation.
 { inventory, nodeName }:
-{ pkgs, lib, config, ... }:
+{ lib, config, ... }:
 let
   node = inventory.nodes.${nodeName};
   resource = import ./witness-resource.nix { inherit lib inventory; };
 in {
   boot.extraModulePackages = [ config.boot.kernelPackages.drbd ];
+  systemd.services.drbd.wantedBy = lib.mkForce [ ];
   services.drbd = {
     enable = true;
     config = "global { usage-count no; }\n" + resource;
   };
-  systemd.services.drbd.wantedBy = lib.mkForce [ ];
   networking.firewall.interfaces.${node.interfaces.business.name}.allowedTCPPorts = [ 7789 ];
 }

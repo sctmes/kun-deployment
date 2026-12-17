@@ -28,6 +28,13 @@ nixpkgs.lib.nixosSystem {
       boot.initrd.availableKernelModules = [ "megaraid_sas" "ahci" "nvme" "virtio_blk" "virtio_pci" ];
       networking.hostName = nodeName;
       networking.useDHCP = false;
+      services.openssh = {
+        enable = true;
+        openFirewall = false;
+        settings = { PasswordAuthentication = false; KbdInteractiveAuthentication = false; PermitRootLogin = "prohibit-password"; };
+        authorizedKeysFiles = [ "/etc/ssh/authorized_keys.d/%u" ];
+      };
+      networking.firewall.interfaces.${node.interfaces.management.name}.allowedTCPPorts = [ 22 ];
       networking.interfaces = interfaces;
       system.stateVersion = "26.11";
     }

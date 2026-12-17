@@ -25,10 +25,38 @@ of system, disk and installer roots; no site-level key or checksum is
 required. The output is published only once it is complete. This prototype
 does not define field installation, laptop/WSL2 acceptance or rollback.
 
-## Ningfu installation baseline (evaluation only)
+## Ningfu node bundles
 
-`lib.ningfuHardware` takes the site inventory and a node name. It declares
-the SSD-only install layout and fixed interface addresses. It does not
-configure the HDD/data replica, witness arbitration, VIP, routing, KUN or
-maintenance access, and is not exposed by `kun-assemble` or Pages. Do not
-apply it to a field server.
+Use the command from the deployment page to select the site and node. Assembly
+needs Nix on x86-64 Linux or WSL2 and network access for public dependencies,
+but no GitHub account, no KUN source, and no elevated privileges. Installation
+uses the resulting node bundle and does not fetch dependencies.
+
+For the offline installation laptop, have Bash, GNU tar, Zstandard, OpenSSH,
+Nix and sudo available before leaving. Boot the target with stock NixOS install
+media in UEFI mode, give the LiveCD its assigned static IP, and put the laptop
+on the same subnet. Set the LiveCD's temporary nixos password locally. Prepare
+a known_hosts entry for that IP by comparing the live key fingerprint against
+the target console. Keep the install-time operator private key on the laptop.
+
+```sh
+tar --zstd -xOf NODE.tar.zst install.sh > install.sh
+bash install.sh NODE.tar.zst LIVECD_IP VERIFIED_KNOWN_HOSTS NODE OPERATOR_PUBLIC_KEY
+```
+
+The installer shows the configured system disk and asks for the node name.
+It erases the configured system disk, not a guessed drive or the replica
+disk. It does not reboot the machine. Power off, remove the installer media,
+and cold boot from the configured SSD.
+
+The data nodes' replica disks must be prepared separately and intentionally.
+Work from the management LAN after verifying local admin access. The sealed
+site inventory supplies disk identifiers; never enter a replacement ID.
+Once the designated replica volumes have been cleared and the previous
+service endpoint is confirmed inactive, run `kun-first-start prepare NODE`
+on both data nodes and `kun-first-start prepare` on the witness. Run
+`kun-first-start seed server-01` only on server-01 and wait until the peer
+replica is UpToDate. Run `kun-first-start activate` on both data nodes.
+The witness never runs KUN. Publish the VIP only on the ready data node
+after confirming the old endpoint is isolated: `systemctl start kun-vip`.
+The VIP is not published automatically on boot.

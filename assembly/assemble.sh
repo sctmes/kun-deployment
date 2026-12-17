@@ -58,6 +58,14 @@ mapfile -t paths < <(cut -f2 "$work/bundle/store-roots.tsv")
 nix-store --query --requisites "${paths[@]}" > "$work/dependencies"
 mapfile -t dependencies < "$work/dependencies"
 nix-store --export "${dependencies[@]}" > "$work/bundle/store.export"
-tar --zstd -cf "$work/package.tar.zst" -C "$work/bundle" store-roots.tsv store.export
+members=(store-roots.tsv store.export)
+if [[ $KUN_SITE == ningfu-phase1 ]]; then
+  nix --extra-experimental-features "nix-command flakes" eval --impure --raw --expr '
+    let f = builtins.getFlake ("path:" + builtins.getEnv "KUN_ASSEMBLY_FLAKE");
+    in f.lib.ningfuInstallIdentity (builtins.getEnv "KUN_NODE")' > "$work/bundle/identity.tsv"
+  install -m644 "$KUN_FIELD_INSTALLER" "$work/bundle/install.sh"
+  members+=(identity.tsv install.sh)
+fi
+tar --zstd -cf "$work/package.tar.zst" -C "$work/bundle" "${members[@]}"
 ln -T -- "$work/package.tar.zst" "$out"
 printf '%s\n' "$out"

@@ -43,14 +43,20 @@ let
   ];
 in
 {
+  networking.nftables.enable = true;
+  networking.firewall.extraInputRules = ''
+    iifname "${business}" ip daddr ${builtins.elemAt vip 0} tcp dport 10584 accept
+  '';
   systemd.packages = [ companions ];
   systemd.tmpfiles.rules = [
     "L /usr/lib/drbd/scripts/drbd-service-shim.sh - - - - ${companions}/lib/drbd/scripts/drbd-service-shim.sh"
     "d /run/kun-vip-ocf 0755 root root -"
   ];
   systemd.services.drbd-reactor = {
-    after = [ "drbd.service" ];
-    requisite = [ "drbd.service" ];
+    after = [ "kun-replica.service" ];
+    wantedBy = [ "multi-user.target" ];
+    unitConfig.ConditionPathExists = [ "/var/lib/kun-reactor-enrolled" ];
+    requisite = [ "kun-replica.service" ];
     path = with pkgs; [ drbd systemd coreutils gnugrep ];
     serviceConfig = {
       Type = "notify";
