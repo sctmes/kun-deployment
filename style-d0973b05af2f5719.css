@@ -1,8 +1,0 @@
-:root { color-scheme: light dark; font: 1rem/1.6 system-ui, sans-serif; }
-body { margin: 0; }
-main { max-width: 42rem; margin: 3rem auto; padding: 0 1.25rem; }
-label { display: block; margin-top: 1rem; }
-select, button, textarea { font: inherit; color: inherit; }
-select, textarea { box-sizing: border-box; width: 100%; padding: .5rem; }
-textarea { font-family: monospace; }
-button { margin-top: .75rem; padding: .35rem .85rem; }
