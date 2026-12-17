@@ -27,9 +27,11 @@ assert builtins.all (name: !(nodes.${name}.disks ? data)) voters;
       quorum-minimum-redundancy 1;
       on-no-quorum io-error;
       on-no-data-accessible io-error;
+      on-suspended-primary-outdated force-secondary;
       auto-promote no;
     }
     net {
+      ping-int 1;
       protocol C;
       allow-two-primaries no;
     }
