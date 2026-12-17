@@ -6,8 +6,8 @@
   <title>KUN 离线装机</title>
 
 <script type="module">
-import init, * as bindings from '/kun-deployment/kun-deployment-web-9f63b5f2f392f48e.js';
-const wasm = await init({ module_or_path: '/kun-deployment/kun-deployment-web-9f63b5f2f392f48e_bg.wasm' });
+import init, * as bindings from '/kun-deployment/kun-deployment-web-e2cf68eab1e27217.js';
+const wasm = await init({ module_or_path: '/kun-deployment/kun-deployment-web-e2cf68eab1e27217_bg.wasm' });
 
 
 window.wasmBindings = bindings;
@@ -17,6 +17,6 @@ dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
 
 </script>
   <link rel="stylesheet" href="/kun-deployment/style-d0973b05af2f5719.css" integrity="sha384-hENUeGlzsypSuGDvWyQYBR3NV4P88iltzyO27XDa155O6GWhtpV8LpSa8rqGG64P"/>
-<link rel="modulepreload" href="/kun-deployment/kun-deployment-web-9f63b5f2f392f48e.js" crossorigin="anonymous" integrity="sha384-D8CoekEJ994uWcPBlpfuZzFvSGheeWHlLyy6JNtKioHRXrY9v0eyhajUC59ue9iu"><link rel="preload" href="/kun-deployment/kun-deployment-web-9f63b5f2f392f48e_bg.wasm" crossorigin="anonymous" integrity="sha384-JB45OjlSHSjEOS29ox1Q+DaYantTwETxCnjXg5rRBXEqbBQuif/oKBnzh1xfDRZ2" as="fetch" type="application/wasm"></head>
+<link rel="modulepreload" href="/kun-deployment/kun-deployment-web-e2cf68eab1e27217.js" crossorigin="anonymous" integrity="sha384-3+lqrRaPyyjMJRz13xFWp6H7IDVkZvGIKmUJN+fOBu6SiiKZqMLGhhmQt7RU0+6J"><link rel="preload" href="/kun-deployment/kun-deployment-web-e2cf68eab1e27217_bg.wasm" crossorigin="anonymous" integrity="sha384-ZdRYWA4+H/3hGiBt49dS306Q0vEHd0tJq2wH/G3K1w6xuTEa1ElpYepTzb+4clsD" as="fetch" type="application/wasm"></head>
 <body></body>
 </html>
