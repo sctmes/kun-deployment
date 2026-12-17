@@ -1,10 +1,18 @@
 umask 077
-if [[ $# != 3 || $1 != test-small-1 ]]; then
-  echo "Usage: kun-assemble test-small-1 RUNTIME_TAR_ZST_OR_HTTPS_URL OUTPUT_TAR_ZST" >&2
+if [[ $# == 3 && $1 == test-small-1 ]]; then
+  set -- test-small-1 standalone "$2" "$3"
+fi
+if [[ $# != 4 ]]; then
+  echo "Usage: kun-assemble SITE NODE RUNTIME_TAR_ZST_OR_HTTPS_URL OUTPUT_TAR_ZST" >&2
   exit 2
 fi
-src=$2
-out=$(realpath -m -- "$3")
+case "$1/$2" in
+  test-small-1/standalone|ningfu-phase1/server-01|ningfu-phase1/server-02|ningfu-phase1/manager) ;;
+  *) echo "Unknown site or node: $1/$2" >&2; exit 2 ;;
+esac
+export KUN_SITE=$1 KUN_NODE=$2
+src=$3
+out=$(realpath -m -- "$4")
 if [[ -e "$out" || -L "$out" ]]; then
   echo "Output already exists: $out" >&2
   exit 2
@@ -32,12 +40,15 @@ for name in kun order_statistics.surli extension.surql; do
   fi
 done
 export KUN_RUNTIME_DIRECTORY="$work/runtime"
-echo "Preparing NixOS, disk layout and installer for test-small-1..." >&2
+echo "Preparing NixOS, disk layout and installer for $KUN_SITE/$KUN_NODE..." >&2
 roots=$(timeout 45m nix --extra-experimental-features 'nix-command flakes' build --impure --no-link \
   --print-out-paths --option accept-flake-config false --option connect-timeout 20 \
   --expr \
-  '(builtins.getFlake ("path:" + builtins.getEnv "KUN_ASSEMBLY_FLAKE")).lib.small1
-    (builtins.path { path = /. + builtins.getEnv "KUN_RUNTIME_DIRECTORY"; name = "kun-runtime-input"; })')
+  '(builtins.getFlake ("path:" + builtins.getEnv "KUN_ASSEMBLY_FLAKE")).lib.bundleRoots {
+    site = builtins.getEnv "KUN_SITE";
+    nodeName = builtins.getEnv "KUN_NODE";
+    runtime = builtins.path { path = /. + builtins.getEnv "KUN_RUNTIME_DIRECTORY"; name = "kun-runtime-input"; };
+  }')
 {
   for name in system disko installer; do
     printf '%s\t%s\n' "$name" "$(readlink -- "$roots/$name")"

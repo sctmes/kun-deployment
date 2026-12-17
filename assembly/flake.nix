@@ -2,6 +2,10 @@
   description = "Source-free KUN site assembly";
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/567a49d1913ce81ac6e9582e3553dd90a955875f";
+    reactor-src = {
+      url = "github:LINBIT/drbd-reactor/21f8d5705a037e6c160fcc07c6fcad81bc0b06f1";
+      flake = false;
+    };
     disko = {
       url = "github:nix-community/disko/17d08c65c241b1d65b3ddf79e3fac1ddc870b0f6";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -12,13 +16,20 @@
       inputs.disko.follows = "disko";
     };
   };
-  outputs = { self, nixpkgs, disko, nixos-anywhere }:
+  outputs = { self, nixpkgs, disko, nixos-anywhere, reactor-src }:
     let
       system = "x86_64-linux";
       pkgs = import nixpkgs { inherit system; };
       installer = nixos-anywhere.packages.${system}.nixos-anywhere.overrideAttrs (old: {
         patches = (old.patches or [ ]) ++ [ ./strict-host-key.patch ];
       });
+      reactor = pkgs.rustPlatform.buildRustPackage {
+        pname = "drbd-reactor";
+        version = "1.12.0";
+        src = reactor-src.outPath;
+        cargoLock.lockFile = reactor-src + "/Cargo.lock";
+        strictDeps = true;
+      };
       inherit (pkgs) lib;
     in {
       lib.ningfuHardware = { inventory, nodeName }:
@@ -34,12 +45,20 @@
           inherit nixpkgs disko inventory nodeName;
           additionalModules = [
             (import ./witnessed-replication.nix { inherit inventory nodeName; })
-          ] ++ lib.optional (inventory.nodes.${nodeName}.role == "data")
-            (import ./witnessed-business.nix { inherit runtime; });
+          ] ++ lib.optionals (inventory.nodes.${nodeName}.role == "data") [
+            (import ./witnessed-business.nix { inherit runtime; })
+            (import ./witnessed-activation.nix { inherit inventory nodeName reactor; })
+          ];
         };
-      lib.small1 = runtime:
-        let node = import ./small1.nix { inherit nixpkgs disko pkgs runtime; };
-        in pkgs.linkFarm "kun-small1-assembly-roots" [
+      lib.bundleRoots = { site, nodeName, runtime }:
+        let
+          inventory = builtins.fromJSON (builtins.readFile ./ningfu-inventory.json);
+          node = if site == "test-small-1" && nodeName == "standalone" then
+            import ./small1.nix { inherit nixpkgs disko pkgs runtime; }
+          else if site == inventory.site then
+            (self.lib.ningfuCandidate { inherit inventory nodeName runtime; }).config
+          else throw "Unknown site or node: ${site}/${nodeName}";
+        in pkgs.linkFarm "kun-${site}-${nodeName}-roots" [
           { name = "system"; path = node.system.build.toplevel; }
           { name = "disko"; path = node.system.build.diskoScript; }
           { name = "installer"; path = installer; }

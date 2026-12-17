@@ -133,7 +133,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_2": {
+    "nixpkgs": {
       "locked": {
         "lastModified": 1781577229,
         "narHash": "sha256-lrp67w8AulE9Ks53n27I45ADSzbOCn4H+CNW1Ck8B+8=",
@@ -149,11 +149,29 @@
         "type": "github"
       }
     },
+    "reactor-src": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1784546664,
+        "narHash": "sha256-4OrlaLVI3sc+N/pzqaJWiJtQ35vc6RwUAkzGWuruM9Y=",
+        "owner": "LINBIT",
+        "repo": "drbd-reactor",
+        "rev": "21f8d5705a037e6c160fcc07c6fcad81bc0b06f1",
+        "type": "github"
+      },
+      "original": {
+        "owner": "LINBIT",
+        "repo": "drbd-reactor",
+        "rev": "21f8d5705a037e6c160fcc07c6fcad81bc0b06f1",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
         "disko": "disko",
         "nixos-anywhere": "nixos-anywhere",
-        "nixpkgs": "nixpkgs_2"
+        "nixpkgs": "nixpkgs",
+        "reactor-src": "reactor-src"
       }
     },
     "treefmt-nix": {
