@@ -53,6 +53,7 @@
             (import ./witnessed-replication.nix { inherit inventory nodeName; })
           ] ++ lib.optionals (inventory.nodes.${nodeName}.role == "data") [
             (import ./witnessed-business.nix { inherit runtime; })
+            (import ./witnessed-status.nix { inherit inventory nodeName; })
             (import ./witnessed-activation.nix { inherit inventory nodeName reactor; })
           ];
         };
