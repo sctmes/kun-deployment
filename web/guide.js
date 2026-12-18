@@ -86,24 +86,29 @@ document.addEventListener("click", event => {
     document.querySelector("#install .warning").textContent.trim(),
     "",
   ];
+  const printable = id => {
+    const element = document.getElementById(id).cloneNode(true);
+    for (const br of element.querySelectorAll("br")) br.replaceWith(" · ");
+    return element.textContent.trim();
+  };
   const steps = document.querySelectorAll("#install ol li");
   const command = id => document.getElementById(id).textContent.trim();
   const groups = [[], ["server-ip"], ["live-password"], ["install-node"]];
   steps.forEach((step, index) => {
     lines.push((index + 1) + ". " + step.textContent.trim(), "");
-    if (index === 0) lines.push(document.getElementById("laptop-network").textContent.trim(), "");
+    if (index === 0) lines.push(printable("laptop-network"), "");
     for (const id of groups[index]) lines.push(command(id), "");
   });
   lines.push(document.querySelector("#check h2").textContent.trim());
   document.querySelectorAll("#check ol li").forEach(step => lines.push(step.textContent.trim(), ""));
   lines.push(document.querySelector("#check > p:last-of-type").textContent.trim(), "",
     "业务状态页：" + command("status-url"),
-    document.getElementById("business-network").textContent.trim(), "",
+    printable("business-network"), "",
     document.querySelector("#help h2").textContent.trim());
   document.querySelectorAll("#help .help-item").forEach(item => {
     lines.push(item.querySelector("h3").textContent.trim(), item.querySelector("p").textContent.trim(), "");
   });
-  const url = URL.createObjectURL(new Blob(["\ufeff", lines.join("\r\n")], {type:"text/plain;charset=utf-8"}));
+  const url = URL.createObjectURL(new Blob(["\ufeff", lines.join("\n").replace(/\r?\n/g, "\r\n")], {type:"text/plain;charset=utf-8"}));
   const link = document.createElement("a");
   link.href = url;
   link.download = site.value + "-" + node.value + "-装机单.txt";
