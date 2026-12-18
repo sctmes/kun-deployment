@@ -9,7 +9,8 @@ let
   vip = builtins.head (lib.splitString "/" inventory.vip);
   port = 10585;
   snapshot = "/run/kun-site-status/latest.json";
-  runner = args: lib.escapeShellArgs ([ "${pkgs.python3}/bin/python3" ./witnessed-status.py ] ++ args);
+  script = pkgs.writeText "kun-witnessed-status.py" (builtins.readFile ./witnessed-status.py);
+  runner = args: lib.escapeShellArgs ([ "${pkgs.python3}/bin/python3" script ] ++ args);
 in {
   networking.firewall.extraInputRules = ''
     iifname "${business}" ip daddr ${vip} tcp dport ${toString port} accept
