@@ -22,7 +22,7 @@ const SITES: &[Site] = &[Site {
 }];
 
 // Set only when the pinned assembler supports this catalog and its asset is public.
-const RELEASE: Option<(&str, &str)> = Some(("1b256aee2e80fb0ab1ec07f6f5efed81677a0a0a", "runtime-3.0.0-rc.1"));
+const RELEASE: Option<(&str, &str)> = Some(("b3d81256124a4bc0414da37067bf40c5ad47cb0a", "runtime-3.0.0-rc.1"));
 
 fn command(release: Option<(&str, &str)>, site: &str, node: &str) -> Option<String> {
     let (rev, tag) = release?;
