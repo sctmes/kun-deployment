@@ -31,7 +31,7 @@ while IFS=$'\t' read -r name path; do
 done < "$work/store-roots.tsv"
 [[ ${#roots[@]} == 3 ]] || exit 2
 printf 'Node: %s. Target: %s. System disk: %s.\n' "$node" "$target" "$disk" >&2
-tar --zstd -xOf "$bundle" store.export | sudo nix-store --option substitute false --import > "$work/imported"
+tar --zstd -xOf "$bundle" store.export | sudo "$(command -v nix-store)" --option substitute false --import > "$work/imported"
 nix --extra-experimental-features nix-command path-info --offline "${roots[system]}" "${roots[disko]}" "${roots[installer]}" >/dev/null
 read -rsp '请输入服务器 U 盘系统的临时密码（输入不显示）: ' SSHPASS
 printf '\n' >&2
