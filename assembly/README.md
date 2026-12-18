@@ -25,40 +25,25 @@ of system, disk and installer roots; no site-level key or checksum is
 required. The output is published only once it is complete. This prototype
 does not define field installation, laptop/WSL2 acceptance or rollback.
 
-## Ningfu node bundles
+## 宁福一期现场包
 
-Use the command from the deployment page to select the site and node. Assembly
-needs Nix on x86-64 Linux or WSL2 and network access for public dependencies,
-but no GitHub account, no KUN source, and no elevated privileges. Installation
-uses the resulting node bundle and does not fetch dependencies.
+从[离线装机页](https://sctmes.github.io/kun-deployment/)选择现场和节点，每节点各制一包并保存装机单。制包在能联网的 x86-64 Linux 或 WSL2 上运行；不需要 GitHub 账号、KUN 源码或现场密码。到现场后通过同一管理网推送，不需要在线下载依赖。维护者在出发前私下提供现场维护密码，参见[密码交接](../docs/site-maintenance-credentials.md)。
 
-For the offline installation laptop, have Bash, GNU tar, Zstandard, OpenSSH,
-Nix and sudo available before leaving. Boot the target with stock NixOS install
-media in UEFI mode, give the LiveCD its assigned static IP, and put the laptop
-on the same subnet. Set the LiveCD's temporary nixos password locally.
-No manual host fingerprint or known_hosts file is required. The installer uses a
-temporary trust-on-first-use record on the onsite LAN and discards it after
-the run. Create the maintenance key on the laptop if needed; the private key
-stays on the laptop. Only its public key is installed.
+在标准 NixOS U 盘系统设好服务器静态 IP 和 `nixos` 临时密码，回到笔记本运行页面生成的命令：
 
 ```sh
 tar --zstd -xOf NODE.tar.zst install.sh > install.sh
-bash install.sh NODE.tar.zst LIVECD_IP NODE OPERATOR_PUBLIC_KEY
+bash install.sh NODE.tar.zst LIVECD_IP NODE
 ```
 
-The installer shows the configured system disk and asks for the node name.
-It erases the configured system disk, not a guessed drive or the replica
-disk. It does not reboot the machine. Power off, remove the installer media,
-and cold boot from the configured SSD.
+装机中依次输入 U 盘临时密码、确认节点与系统盘、输入并确认现场维护密码。两种服务器密码必须不同，不写进命令。不用准备 SSH 密钥或手动核对主机指纹。正式系统的维护账号是 `kun-maint`，仅从管理网登录，禁止 root 直接 SSH 登录。
 
-The data nodes' replica disks must be prepared separately and intentionally.
-Work from the management LAN after verifying local admin access. The sealed
-site inventory supplies disk identifiers; never enter a replacement ID.
-Once the designated replica volumes have been cleared and the previous
-service endpoint is confirmed inactive, run `kun-first-start prepare NODE`
-on both data nodes and `kun-first-start prepare` on the witness. Run
-`kun-first-start seed server-01` only on server-01 and wait until the peer
-replica is UpToDate. Run `kun-first-start activate` on both data nodes.
-The witness never runs KUN. Publish the VIP only on the ready data node
-after confirming the old endpoint is isolated: `systemctl start kun-vip`.
-The VIP is not published automatically on boot.
+### 全新站点首次上线
+
+仅在整个站点从未承载业务、没有旧节点仍持有同一业务地址时，三个节点的安装命令都加 `--new-site`。重装或替换现有站点的机器不加。安装后拔掉 U 盘，各节点从系统盘启动，顺序不限。只准备声明的空白数据盘，不自动擦除记录了已有文件系统或 DRBD 元数据的数据盘。待两份数据副本同步、见证节点正常参与且 KUN 就绪后，初始数据节点发布业务地址。该流程不授权重装、重启后的重新接管或故障切换；无法确认旧入口隔离时仍不接管。
+
+在接得通现场业务网的笔记本打开页面给出的「业务状态页」。确认业务可用、两份副本已同步且见证在线，再做现场安排的业务操作；正常验收无需逐台登录。状态页不控制集群；若地址仍打不开，不把它误作“正常”，由维护者处理。
+
+### 已有站点
+
+默认安装只准备系统盘，不自动擦除、初始化现有数据盘，不自动发布业务地址。恢复和换机由维护者使用已有的维护与隔离流程。
