@@ -8,8 +8,8 @@
   <title>KUN · 离线装机</title>
   
 <script type="module">
-import init, * as bindings from '/kun-deployment/kun-deployment-web-d1f740e02fb2a9c.js';
-const wasm = await init({ module_or_path: '/kun-deployment/kun-deployment-web-d1f740e02fb2a9c_bg.wasm' });
+import init, * as bindings from '/kun-deployment/kun-deployment-web-685daf0b534b8db5.js';
+const wasm = await init({ module_or_path: '/kun-deployment/kun-deployment-web-685daf0b534b8db5_bg.wasm' });
 
 
 window.wasmBindings = bindings;
@@ -18,9 +18,10 @@ window.wasmBindings = bindings;
 dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
 
 </script>
-  <link rel="stylesheet" href="/kun-deployment/style-129309da18973579.css" integrity="sha384-c43a7yo9pPTpMViMRph8qux3uzHL7isyTHuvxMUmigcFwXL5ckq+dxDSvhmasJCB"/>
+  <link rel="stylesheet" href="/kun-deployment/style-6ea25809f58f7d82.css" integrity="sha384-6190FgLlKu9S2c/13ajEM4D3xxmEgp/5gyqNDMXlUk3XRRaJYBxN1dwa7vBPTu2s"/>
   
-<link rel="modulepreload" href="/kun-deployment/kun-deployment-web-d1f740e02fb2a9c.js" crossorigin="anonymous" integrity="sha384-F6ki5T5IVmhmu0wMbUTXaYx9lIYBkfC6CO+HAMzPNlRY7hB5emG1iI28zFOXXNkA"><link rel="preload" href="/kun-deployment/kun-deployment-web-d1f740e02fb2a9c_bg.wasm" crossorigin="anonymous" integrity="sha384-4LSk2MGCKyl8rG8pgxabUsoCnDhyXP5S+65W5Gdla9KzyF+DnMiD/pyoHtUd2/TL" as="fetch" type="application/wasm"></head>
+  
+<link rel="modulepreload" href="/kun-deployment/kun-deployment-web-685daf0b534b8db5.js" crossorigin="anonymous" integrity="sha384-rD4REKtUvZX0mnzd2d/BCouRiex0liVhZ5GGu2yu5EzWfnuj8gvAnKbr8bFbKfow"><link rel="preload" href="/kun-deployment/kun-deployment-web-685daf0b534b8db5_bg.wasm" crossorigin="anonymous" integrity="sha384-mI6Nx+hBHIIcLzlHRlpM0Oq5rwuJ7OF+sPpx/lObIc1MjiEUhuAeduw5LZRqawT2" as="fetch" type="application/wasm"></head>
 <body>
 <a class="skip" href="#content">跳到操作指南</a>
 <header class="top">
@@ -39,12 +40,13 @@ dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
     <div class="chapters">
       <section class="chapter" id="prepare" data-step="prepare">
         <p class="eyebrow">01 / 出发前 · 第一次做</p><h2>准备 Windows 笔记本</h2>
+        <p class="muted">已装好 WSL2、Nix 和基础工具？<a class="dashed" href="#bundle">跳到制包 →</a></p>
         <ol>
           <li>让笔记本联网。在 Windows 开始菜单搜索 <strong>PowerShell</strong>，右键选「以管理员身份运行」，复制右边第一条命令，粘贴并按回车。若提示重启，重启后从开始菜单打开 <strong>Ubuntu 24.04 LTS</strong>。</li>
           <li>第一次打开 Ubuntu 时，按提示给自己建一个用户名和密码。输入密码时屏幕不显示字符，这是正常的。以后 Ubuntu 里的 <code>sudo</code> 要用这个密码。</li>
           <li>在 <strong>Ubuntu 窗口</strong>依次运行右侧的 Ubuntu 命令。第一条装基础工具，第二条装 Nix。看到安装结束后关闭 Ubuntu，再从开始菜单打开一次。运行检查命令，看到 Nix 版本号就可以继续。</li>
         </ol>
-        <p class="muted">已经在这台笔记本上装过 WSL2、Nix 和所列工具？直接到下一步。Windows 提示没有管理员权限时，用有安装权限的工作电脑准备；不用换服务器或现场网络。</p>
+        <p class="muted">这一步只做一次。安装 WSL 需要 Windows 管理员权限。</p>
       </section>
       <section class="chapter" id="bundle" data-step="bundle">
         <p class="eyebrow">02 / 出发前 · 保持联网</p><h2>给这台服务器制包</h2>
@@ -58,7 +60,7 @@ dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
         <p class="eyebrow">03 / 到现场 · 服务器不联网</p><h2>启动安装 U 盘并装机</h2>
         <p class="warning"><strong>安装会清空指定系统盘。</strong> 只在约定的维护窗口执行；节点、固定地址或磁盘型号对不上就停。</p>
         <ol>
-          <li>服务器从标准 NixOS 安装 U 盘以 UEFI 模式启动。笔记本和服务器用网线接入同一个现场网络。没有 DHCP：在 Windows 的「设置 → 网络和 Internet → 以太网 → IP 分配 → 编辑」选手动 IPv4，填分给<strong>笔记本</strong>的地址和子网掩码（宁福管理网为 255.255.255.192；若界面问前缀长度，填 26）；不要抄服务器地址。同网段安装不用填网关或 DNS。</li>
+          <li>服务器从标准 NixOS 安装 U 盘以 UEFI 模式启动。笔记本和服务器用网线接入同一个现场网络。没有 DHCP：在 Windows 的「设置 → 网络和 Internet → 以太网 → IP 分配 → 编辑」选手动 IPv4，填分给<strong>笔记本</strong>的地址，子网掩码或前缀长度看右侧「笔记本网络」。同网段安装不用填网关或 DNS。</li>
           <li>在<strong>服务器屏幕</strong>上执行右侧「给服务器设固定 IP」。最后一行要看到所选机器的地址；网卡显示没接线时先对照网口。</li>
           <li>仍在<strong>服务器屏幕</strong>上，输入 <code>passwd</code> 并回车。看到 <code>New password</code> 时输入你本次临时设的密码；看到 <code>Retype new password</code> 时再输入一遍。两次都不显示字符。看到 <code>password updated successfully</code> 再往下走。这个密码只给当前 U 盘系统的 <code>nixos</code> 用户用，不是 Windows 或 Ubuntu 的密码，拔掉 U 盘后也不再有效。</li>
           <li>回到<strong>笔记本的 Ubuntu</strong>，运行「建立本机登录密钥」，再运行「开始安装」。若先提示 <code>[sudo]</code>，输入你在笔记本 Ubuntu 建的密码；看到「服务器 U 盘系统的临时密码」才输入上一步设的密码。安装器会显示系统盘，请核对后再输入节点名确认。</li>
@@ -75,6 +77,7 @@ dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
       <section class="chapter" id="help" data-step="help">
         <p class="eyebrow">帮助</p><h2>连不上机器，或提示磁盘不匹配</h2>
         <p>连不上先查网线、Windows 固定 IP 和服务器屏幕上的 IP。磁盘不匹配就停，不要换盘重试。回报所选机器、卡住的步骤和第一条报错，不要附密码。</p>
+        <div id="witness"><h3>什么是见证节点？</h3><p>见证节点（manager）参与判断哪台数据服务器能继续工作，不存业务数据，也不对外提供 KUN 服务。给它装机时，选它自己的机器项即可。</p></div>
       </section>
     </div>
     <aside class="tools" id="tools" data-active="prepare" aria-label="当前步骤的工具">
@@ -95,7 +98,7 @@ dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
     </aside>
   </div>
 </main>
-<footer class="shell"><a href="https://kun.bigdick.live/">KUN 产品网站 ↗</a><a href="https://github.com/sctmes/kun-deployment/releases/tag/runtime-3.0.0-rc.1">版本说明 ↗</a></footer>
+<footer class="shell"><a href="https://kun.bigdick.live/">KUN 产品网站 ↗</a><a href="https://github.com/sctmes/kun-deployment/releases/tag/runtime-3.0.0-rc.1">版本说明 ↗</a><div class="credits"><a href="https://leptos.dev/"><img src="./brand/leptos.svg" width="18" height="18" alt="">Powered by Leptos</a><a href="https://github.com/Yazelix/eon"><img src="./brand/eon.png" width="18" height="18" alt="">Developed with eon</a></div></footer>
 <script type="module" src="./guide.js"></script>
 </body>
 </html>
