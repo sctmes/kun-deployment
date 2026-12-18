@@ -63,3 +63,35 @@ toggle.addEventListener("click", () => {
   toggle.textContent = open ? "收起命令" : "展开命令";
   toggle.setAttribute("aria-expanded", String(open));
 });
+
+document.addEventListener("click", event => {
+  if (event.target.id !== "save-offline") return;
+  const site = document.getElementById("site");
+  const node = document.getElementById("node");
+  const heading = document.querySelector("#install h2");
+  const lines = [
+    "KUN 离线装机单",
+    site.selectedOptions[0].textContent.trim() + " / " + node.selectedOptions[0].textContent.trim(),
+    "安装包：" + site.value + "-" + node.value + "-offline.tar.zst",
+    "", heading.textContent.trim(),
+    document.querySelector("#install .warning").textContent.trim(),
+    "",
+  ];
+  const steps = document.querySelectorAll("#install ol li");
+  const command = id => document.getElementById(id).textContent.trim();
+  const groups = [[], ["server-ip"], ["live-password"], ["operator-key", "install-node"]];
+  steps.forEach((step, index) => {
+    lines.push((index + 1) + ". " + step.textContent.trim(), "");
+    for (const id of groups[index]) lines.push(command(id), "");
+  });
+  lines.push(document.querySelector("#check h2").textContent.trim());
+  document.querySelectorAll("#check ol li").forEach(step => lines.push(step.textContent.trim(), ""));
+  lines.push(command("check-node"), "", document.querySelector("#help h2").textContent.trim(),
+    document.querySelector("#help p:last-child").textContent.trim(), "");
+  const url = URL.createObjectURL(new Blob(["\ufeff", lines.join("\r\n")], {type:"text/plain;charset=utf-8"}));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = site.value + "-" + node.value + "-装机单.txt";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});

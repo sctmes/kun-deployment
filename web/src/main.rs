@@ -91,6 +91,7 @@ fn App() -> impl IntoView {
                 view! {
                     <Snippet id="create-dir" title="① Ubuntu · 建立制包目录" value={"mkdir -p ~/kun-install && cd ~/kun-install".to_owned()}/>
                     <Snippet id="assemble" title="② Ubuntu · 生成安装包" value=cmd/>
+                    <button type="button" id="save-offline">"保存离线装机单"</button>
                 }.into_any()
             } else { empty().into_any() }}
         </div>
