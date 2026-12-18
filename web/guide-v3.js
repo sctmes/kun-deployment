@@ -59,11 +59,16 @@ document.addEventListener("click", async event => {
 
 const toggle = document.querySelector("#toggle-tools");
 document.addEventListener("click", event => {
-  if (!event.target.closest('a[href="#witness"]')) return;
+  const help = event.target.closest('a[href="#witness"], a[href="#first-start-help"]');
+  if (!help) return;
   tools.classList.remove("open");
   toggle.textContent = "展开命令";
   toggle.setAttribute("aria-expanded", "false");
   select("help");
+  if (help.hash === "#first-start-help") {
+    const target = document.getElementById("first-start-help");
+    target.focus({preventScroll:true});
+  }
 });
 toggle.addEventListener("click", () => {
   const open = tools.classList.toggle("open");
@@ -106,7 +111,8 @@ document.addEventListener("click", event => {
     printable("business-network"), "",
     document.querySelector("#help h2").textContent.trim());
   document.querySelectorAll("#help .help-item").forEach(item => {
-    lines.push(item.querySelector("h3").textContent.trim(), item.querySelector("p").textContent.trim(), "");
+    lines.push(item.querySelector("h3").textContent.trim(),
+      ...[...item.querySelectorAll("p")].map(p => p.textContent.trim()), "");
   });
   const url = URL.createObjectURL(new Blob(["\ufeff", lines.join("\n").replace(/\r?\n/g, "\r\n")], {type:"text/plain;charset=utf-8"}));
   const link = document.createElement("a");

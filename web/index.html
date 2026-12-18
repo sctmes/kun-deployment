@@ -8,7 +8,7 @@
   <title>KUN · 离线装机</title>
   <link data-trunk rel="rust" data-bin="kun-deployment-web">
   <link data-trunk rel="css" href="style.css">
-  <link data-trunk rel="copy-file" href="guide-v2.js">
+  <link data-trunk rel="copy-file" href="guide-v3.js">
   <link data-trunk rel="copy-dir" href="brand">
 </head>
 <body>
@@ -68,6 +68,7 @@
         <p class="eyebrow">遇到问题</p><h2>装机帮助</h2>
         <div class="help-item" id="connection"><h3>连不上机器，或提示磁盘不匹配</h3><p>装机连不上，先查网线、Windows 固定 IP 和服务器屏幕上的 IP。状态页打不开，先确认所有机器已开机、笔记本能连到现场业务网。磁盘不匹配就停，不要换盘重试。回报机器名、卡住的步骤和第一条报错，不要发密码。</p></div>
         <div class="help-item" id="witness"><h3>什么是见证节点？</h3><p>见证节点（manager）参与判断哪台数据服务器能继续工作，不存业务数据，也不对外提供 KUN 服务。给它装机时，选它自己的机器项即可。</p></div>
+        <div class="help-item" id="first-start-help" tabindex="-1"><h3>什么时候勾选「全新站点首次上线」？</h3><p><strong>勾选：</strong>只有整个站点从未上线，三台都从零安装，才给每台都勾选。开机后系统会等数据同步完成，再自动开放业务入口。发现数据盘有旧分区或数据时会停下，不会替你擦除。</p><p><strong>不勾选：</strong>已有站点的重装、换机，或不确定现场情况时，保持不勾选。安装器只装系统，不自动初始化数据盘，也不接管业务入口；后续恢复由维护者处理。</p></div>
       </section>
     </div>
     <aside class="tools" id="tools" data-active="prepare" aria-label="当前步骤的工具">
@@ -89,6 +90,6 @@
   </div>
 </main>
 <footer class="shell"><a href="https://kun.bigdick.live/">KUN 产品网站 ↗</a><a href="https://github.com/sctmes/kun-deployment/releases/tag/runtime-3.0.0-rc.1">版本说明 ↗</a><div class="credits"><a href="https://leptos.dev/"><img src="./brand/leptos.svg" width="18" height="18" alt="">Powered by Leptos</a><a href="https://github.com/Yazelix/eon"><img src="./brand/eon.png" width="18" height="18" alt="">Developed with eon</a></div></footer>
-<script type="module" src="./guide-v2.js"></script>
+<script type="module" src="./guide-v3.js"></script>
 </body>
 </html>
