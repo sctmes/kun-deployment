@@ -65,6 +65,9 @@ fn App() -> impl IntoView {
     view! {
         <div class="machine-picker">
             <h3>"选择要装的机器"</h3>
+            {move || (node.get() == "manager").then(|| view! {
+                <p class="picker-help"><a class="dashed" href="#witness">"不知道什么是见证节点？"</a></p>
+            })}
             <div class="fields">
                 <label for="site">"现场"
                     <select id="site" on:change=move |ev| {
@@ -105,6 +108,7 @@ fn App() -> impl IntoView {
 tar --zstd -xOf {archive} install.sh > install.sh &&
 bash install.sh {archive} {ip} {node} ~/.ssh/kun-operator.pub"#);
                 view! {
+                    <p id="laptop-network"><strong>"笔记本网络"</strong><br/>"宁福一期 · 管理网：子网掩码 255.255.255.192；若 Windows 要求前缀长度，填 26。IP 填分配给笔记本的地址。"</p>
                     <Snippet id="server-ip" title="① 服务器屏幕 · 设置固定 IP" value=network/>
                     <Snippet id="live-password" title="② 服务器屏幕 · 设置临时密码" value={"passwd".to_owned()}/>
                     <Snippet id="operator-key" title="③ Ubuntu · 建立本机登录密钥" value=key.to_owned()/>

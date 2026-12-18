@@ -42,7 +42,7 @@ document.addEventListener("click", async event => {
   const state = button.closest(".tool-pane").querySelector("[data-copy-state]") ?? status;
   try {
     await navigator.clipboard.writeText(command);
-    state.textContent = "已复制";
+    state.textContent = "";
     button.textContent = "已复制";
     setTimeout(() => { button.textContent = "复制"; }, 1500);
   } catch {
@@ -58,6 +58,13 @@ document.addEventListener("click", async event => {
 });
 
 const toggle = document.querySelector("#toggle-tools");
+document.addEventListener("click", event => {
+  if (!event.target.closest('a[href="#witness"]')) return;
+  tools.classList.remove("open");
+  toggle.textContent = "展开命令";
+  toggle.setAttribute("aria-expanded", "false");
+  select("help");
+});
 toggle.addEventListener("click", () => {
   const open = tools.classList.toggle("open");
   toggle.textContent = open ? "收起命令" : "展开命令";
@@ -82,12 +89,13 @@ document.addEventListener("click", event => {
   const groups = [[], ["server-ip"], ["live-password"], ["operator-key", "install-node"]];
   steps.forEach((step, index) => {
     lines.push((index + 1) + ". " + step.textContent.trim(), "");
+    if (index === 0) lines.push(document.getElementById("laptop-network").textContent.trim(), "");
     for (const id of groups[index]) lines.push(command(id), "");
   });
   lines.push(document.querySelector("#check h2").textContent.trim());
   document.querySelectorAll("#check ol li").forEach(step => lines.push(step.textContent.trim(), ""));
   lines.push(command("check-node"), "", document.querySelector("#help h2").textContent.trim(),
-    document.querySelector("#help p:last-child").textContent.trim(), "");
+    document.querySelector("#help > p:last-of-type").textContent.trim(), "");
   const url = URL.createObjectURL(new Blob(["\ufeff", lines.join("\r\n")], {type:"text/plain;charset=utf-8"}));
   const link = document.createElement("a");
   link.href = url;

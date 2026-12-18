@@ -81,3 +81,13 @@ footer {display:flex;gap:1rem;flex-wrap:wrap;padding:1.5rem 0 2.5rem;color:var(-
 @media(prefers-reduced-motion:reduce) {*{scroll-behavior:auto!important}}
 /* Leave enough room to align the final instructions with the nav on deep links. */
 #help {min-height:max(16rem, calc(100dvh - 13rem))}
+.dashed {text-decoration-line:underline;text-decoration-style:dashed;text-underline-offset:.25em}
+.dashed:hover {color:var(--accent)}
+.picker-help {font-size:.82rem;margin:-.45rem 0 .7rem}
+#witness {margin-top:1.75rem}
+#copy-state:empty {display:none}
+.credits {display:flex;gap:1rem;flex-wrap:wrap;margin-left:auto;font-size:.78rem}
+.credits a {display:inline-flex;align-items:center;gap:.38rem;color:var(--muted);text-decoration:none}
+.credits a:hover {color:#fff;text-decoration:underline}
+.credits img {object-fit:contain}
+@media (max-width:850px) {.credits {width:100%;margin-left:0}}
