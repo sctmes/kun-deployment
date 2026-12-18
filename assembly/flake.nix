@@ -32,7 +32,7 @@
       };
       fieldInstaller = pkgs.symlinkJoin {
         name = "kun-field-installer";
-        paths = [ installer pkgs.sshpass ];
+        paths = [ installer pkgs.sshpass pkgs.mkpasswd ];
       };
       inherit (pkgs) lib;
     in {
@@ -48,6 +48,7 @@
         import ./ningfu-hardware.nix {
           inherit nixpkgs disko inventory nodeName;
           additionalModules = [
+            (import ./maintenance-login.nix { management = inventory.nodes.${nodeName}.interfaces.management; })
             (import ./first-start.nix { inherit inventory nodeName; })
             (import ./witnessed-replication.nix { inherit inventory nodeName; })
           ] ++ lib.optionals (inventory.nodes.${nodeName}.role == "data") [
