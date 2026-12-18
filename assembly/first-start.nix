@@ -26,7 +26,7 @@ let
             test ! -e /var/lib/kun-replica-enrolled
             # Do not overwrite a volume with existing metadata or a signature.
             # Erasing the confirmed old RAID volume is a separate field step.
-            signatures="$(wipefs -n --noheadings -o TYPE "$disk")"
+            signatures="$(wipefs --no-act --noheadings --output TYPE "$disk")"
             if [[ -n $signatures ]]; then echo "Designated replica disk is not blank; stop and contact the maintainer." >&2; exit 1; fi
             drbdadm create-md r0 < /dev/null
             touch /var/lib/kun-replica-enrolled
@@ -54,7 +54,7 @@ let
             state="$(drbdsetup events2 --now r0)"
             grep -E '^exists device .*quorum:yes( |$)' <<< "$state" >/dev/null
             test -b /dev/drbd0
-            signatures="$(wipefs -n --noheadings -o TYPE /dev/drbd0)"
+            signatures="$(wipefs --no-act --noheadings --output TYPE /dev/drbd0)"
             [[ -z $signatures ]]
             mkfs.ext4 /dev/drbd0
             drbdadm secondary r0
