@@ -16,7 +16,7 @@
 <header class="top">
   <a class="brand" href="https://kun.bigdick.live/">Kun<span>装机</span></a>
   <nav aria-label="装机步骤">
-    <a href="#prepare" aria-current="step">准备</a><a href="#bundle">制包</a><a href="#install">安装</a><a href="#check">重启</a><a href="#help">帮助</a>
+    <a href="#prepare" aria-current="step">准备</a><a href="#bundle">制包</a><a href="#install">安装</a><a href="#check">验收</a><a href="#help">帮助</a>
   </nav>
 </header>
 <main class="shell" id="content">
@@ -31,42 +31,43 @@
         <p class="eyebrow">01 / 出发前 · 第一次做</p><h2>准备 Windows 笔记本</h2>
         <p class="muted">已装好 WSL2、Nix 和基础工具？<a class="dashed" href="#bundle">跳到制包 →</a></p>
         <ol>
-          <li>让笔记本联网。在 Windows 开始菜单搜索 <strong>PowerShell</strong>，右键选「以管理员身份运行」，复制右边第一条命令，粘贴并按回车。若提示重启，重启后从开始菜单打开 <strong>Ubuntu 24.04 LTS</strong>。</li>
+          <li>让笔记本联网。在 Windows 开始菜单搜索 <strong>PowerShell</strong>，右键选「以管理员身份运行」，复制操作台第一条命令，粘贴并按回车。若提示重启，重启后从开始菜单打开 <strong>Ubuntu 24.04 LTS</strong>。</li>
           <li>第一次打开 Ubuntu 时，按提示给自己建一个用户名和密码。输入密码时屏幕不显示字符，这是正常的。以后 Ubuntu 里的 <code>sudo</code> 要用这个密码。</li>
-          <li>在 <strong>Ubuntu 窗口</strong>依次运行右侧的 Ubuntu 命令。第一条装基础工具，第二条装 Nix。看到安装结束后关闭 Ubuntu，再从开始菜单打开一次。运行检查命令，看到 Nix 版本号就可以继续。</li>
+          <li>在 <strong>Ubuntu 窗口</strong>依次运行操作台里的 Ubuntu 命令。第一条装基础工具，第二条装 Nix。看到安装结束后关闭 Ubuntu，再从开始菜单打开一次。运行检查命令，看到 Nix 版本号就可以继续。</li>
         </ol>
         <p class="muted">这一步只做一次。安装 WSL 需要 Windows 管理员权限。</p>
       </section>
       <section class="chapter" id="bundle" data-step="bundle">
         <p class="eyebrow">02 / 出发前 · 保持联网</p><h2>给这台服务器制包</h2>
+        <p class="callout" id="maintenance-password"><strong>出发前先领现场维护密码。</strong> 联系维护者 <a class="dashed" href="https://x.com/ysun1993">X：@ysun1993</a>，告诉他你要去哪个现场。密码由维护者私下提供，别发在公开帖子，也别写进装机单。</p>
         <ol>
-          <li>在右边选择现场和机器。每台要安装的服务器分别制包。</li>
-          <li>在 Ubuntu 窗口运行右侧「建立制包目录」，再运行「生成安装包」。等命令结束并打印 <code>.tar.zst</code> 文件路径。文件留在这台笔记本，不用解压。</li>
-          <li>点右侧「保存离线装机单」，把下载的文本和安装包一起留在这台笔记本。带上标准 NixOS 安装 U 盘。现场没有外网，打开装机单就能继续。</li>
+          <li>在操作台选择现场和机器。每台要安装的服务器分别制包。只有整个站点第一次上线、从未承载过业务时，才勾选「全新站点首次上线」，三台都用同一种安装方式。重装或换机不要勾选。</li>
+          <li>在 Ubuntu 窗口运行操作台的「建立制包目录」，再运行「生成安装包」。等命令结束并打印 <code>.tar.zst</code> 文件路径。文件留在这台笔记本，不用解压。</li>
+          <li>点操作台的「保存离线装机单」，把下载的文本和安装包一起留在这台笔记本。带上 NixOS 安装 U 盘。现场没有外网，打开装机单就能继续。</li>
         </ol>
       </section>
       <section class="chapter" id="install" data-step="install">
         <p class="eyebrow">03 / 到现场 · 服务器不联网</p><h2>启动安装 U 盘并装机</h2>
         <p class="warning"><strong>安装会清空指定系统盘。</strong> 只在约定的维护窗口执行；节点、固定地址或磁盘型号对不上就停。</p>
         <ol>
-          <li>服务器从标准 NixOS 安装 U 盘以 UEFI 模式启动。笔记本和服务器用网线接入同一个现场网络。没有 DHCP：在 Windows 的「设置 → 网络和 Internet → 以太网 → IP 分配 → 编辑」选手动 IPv4，填分给<strong>笔记本</strong>的地址，子网掩码或前缀长度看右侧「笔记本网络」。同网段安装不用填网关或 DNS。</li>
-          <li>在<strong>服务器屏幕</strong>上执行右侧「给服务器设固定 IP」。最后一行要看到所选机器的地址；网卡显示没接线时先对照网口。</li>
+          <li>服务器从标准 NixOS 安装 U 盘以 UEFI 模式启动。笔记本和服务器用网线接入同一个现场网络。没有 DHCP：在 Windows 的「设置 → 网络和 Internet → 以太网 → IP 分配 → 编辑」选手动 IPv4，填分给<strong>笔记本</strong>的地址，子网掩码或前缀长度看操作台的「笔记本网络」。同网段安装不用填网关或 DNS。</li>
+          <li>在<strong>服务器屏幕</strong>上执行操作台中的「设置固定 IP」。最后一行要看到所选机器的地址；网卡显示没接线时先对照网口。</li>
           <li>仍在<strong>服务器屏幕</strong>上，输入 <code>passwd</code> 并回车。看到 <code>New password</code> 时输入你本次临时设的密码；看到 <code>Retype new password</code> 时再输入一遍。两次都不显示字符。看到 <code>password updated successfully</code> 再往下走。这个密码只给当前 U 盘系统的 <code>nixos</code> 用户用，不是 Windows 或 Ubuntu 的密码，拔掉 U 盘后也不再有效。</li>
-          <li>回到<strong>笔记本的 Ubuntu</strong>，运行「建立本机登录密钥」，再运行「开始安装」。若先提示 <code>[sudo]</code>，输入你在笔记本 Ubuntu 建的密码；看到「服务器 U 盘系统的临时密码」才输入上一步设的密码。安装器会显示系统盘，请核对后再输入节点名确认。</li>
+          <li>回到<strong>笔记本的 Ubuntu</strong>，运行「开始安装」。提示 <code>[sudo]</code> 就输笔记本 Ubuntu 的密码；提示「服务器 U 盘系统的临时密码」就输刚才在服务器上设的密码。核对系统盘后，按提示输入节点名；看到「现场维护密码」时，输入出发前向维护者领的密码。不要把任何密码粘进命令。</li>
         </ol>
       </section>
       <section class="chapter" id="check" data-step="check">
-        <p class="eyebrow">04 / 安装完成</p><h2>拔 U 盘，再开机</h2>
+        <p class="eyebrow">04 / 安装完成</p><h2>拔 U 盘，开机验收</h2>
         <ol>
           <li>看到「安装完成」后关机，拔掉 U 盘，再开机。屏幕应从系统盘启动。</li>
-          <li>回到<strong>同一台笔记本的 Ubuntu</strong>，运行右边「检查能否登录」。显示所选机器名就是连到了正式系统。这里用本机密钥，不用再输服务器的临时密码。</li>
+          <li>全新站点：等三台机器都从硬盘启动，开机顺序不限。空的数据盘会自动加入并开始同步；检测到已有数据就会停下来，不会自动擦除。同步完成后自动上线。用<strong>笔记本的浏览器</strong>打开操作台中的「业务状态页」。笔记本必须能连到现场业务网；若现场要求重新设固定 IP，填分配给笔记本的业务网地址，别填服务器或业务入口的地址。</li>
         </ol>
-        <p>这一环的结果是「系统能从硬盘启动并登录」，不是「业务已经上线」。</p>
+        <p>状态页显示 KUN 可用、两台数据节点已同步、见证节点在线后，再按现场安排试一次业务操作。不用逐台登录。旧站点的重装或换机不自动接管业务入口，由维护者继续处理。</p>
       </section>
       <section class="chapter" id="help" data-step="help">
-        <p class="eyebrow">帮助</p><h2>连不上机器，或提示磁盘不匹配</h2>
-        <p>连不上先查网线、Windows 固定 IP 和服务器屏幕上的 IP。磁盘不匹配就停，不要换盘重试。回报所选机器、卡住的步骤和第一条报错，不要附密码。</p>
-        <div id="witness"><h3>什么是见证节点？</h3><p>见证节点（manager）参与判断哪台数据服务器能继续工作，不存业务数据，也不对外提供 KUN 服务。给它装机时，选它自己的机器项即可。</p></div>
+        <p class="eyebrow">遇到问题</p><h2>装机帮助</h2>
+        <div class="help-item" id="connection"><h3>连不上机器，或提示磁盘不匹配</h3><p>装机连不上，先查网线、Windows 固定 IP 和服务器屏幕上的 IP。状态页打不开，先确认所有机器已开机、笔记本能连到现场业务网。磁盘不匹配就停，不要换盘重试。回报机器名、卡住的步骤和第一条报错，不要发密码。</p></div>
+        <div class="help-item" id="witness"><h3>什么是见证节点？</h3><p>见证节点（manager）参与判断哪台数据服务器能继续工作，不存业务数据，也不对外提供 KUN 服务。给它装机时，选它自己的机器项即可。</p></div>
       </section>
     </div>
     <aside class="tools" id="tools" data-active="prepare" aria-label="当前步骤的工具">

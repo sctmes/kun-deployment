@@ -4,12 +4,16 @@ use leptos::prelude::*;
 struct Site {
     id: &'static str,
     name: &'static str,
+    status_url: &'static str,
+    business_prefix: &'static str,
     nodes: &'static [(&'static str, &'static str)],
 }
 
 const SITES: &[Site] = &[Site {
     id: "ningfu-phase1",
     name: "宁福一期",
+    status_url: "http://192.168.126.236:10585/status",
+    business_prefix: "业务网：子网掩码 255.255.255.0（前缀长度 24）。填现场分配给这台笔记本的业务网地址。",
     nodes: &[
         ("server-01", "server-01（数据节点）"),
         ("server-02", "server-02（数据节点）"),
@@ -61,6 +65,7 @@ fn management(node: &str) -> Option<(&'static str, &'static str, &'static str)> 
 fn App() -> impl IntoView {
     let (site, set_site) = signal(String::new());
     let (node, set_node) = signal(String::new());
+    let (new_site, set_new_site) = signal(false);
     let empty = || view! { <p>"先选择现场和机器，这里会显示对应命令。"</p> };
     view! {
         <div class="machine-picker">
@@ -71,7 +76,7 @@ fn App() -> impl IntoView {
             <div class="fields">
                 <label for="site">"现场"
                     <select id="site" on:change=move |ev| {
-                        set_site.set(event_target_value(&ev)); set_node.set(String::new());
+                        set_site.set(event_target_value(&ev)); set_node.set(String::new()); set_new_site.set(false);
                     }>
                         <option value="">"请选择"</option>
                         {SITES.iter().map(|s| view! { <option value=s.id>{s.name}</option> }).collect_view()}
@@ -88,6 +93,12 @@ fn App() -> impl IntoView {
                     </select>
                 </label>
             </div>
+            <label class="mode-choice" for="new-site">
+                <input type="checkbox" id="new-site" disabled=move || node.get().is_empty()
+                    prop:checked=move || new_site.get()
+                    on:change=move |ev| set_new_site.set(event_target_checked(&ev))/>
+                "全新站点首次上线"
+            </label>
         </div>
         <div class="tool-pane" data-for="bundle">
             {move || if let Some(cmd) = command(RELEASE, &site.get(), &node.get()) {
@@ -103,25 +114,27 @@ fn App() -> impl IntoView {
                 let node = node.get();
                 let archive = format!("{}-{node}-offline.tar.zst", site.get());
                 let network = format!("nmcli device status\nsudo nmcli con add type ethernet ifname {nic} con-name kun-install ipv4.method manual ipv4.addresses {prefix}\nsudo nmcli con up kun-install\nip -br addr show {nic}");
-                let key = r#"mkdir -p ~/.ssh && chmod 700 ~/.ssh && { test -f ~/.ssh/kun-operator.pub || ssh-keygen -t ed25519 -f ~/.ssh/kun-operator; }"#;
+                let mode = if new_site.get() { " --new-site" } else { "" };
                 let install = format!(r#"cd ~/kun-install &&
 tar --zstd -xOf {archive} install.sh > install.sh &&
-bash install.sh {archive} {ip} {node} ~/.ssh/kun-operator.pub"#);
+bash install.sh {archive} {ip} {node}{mode}"#);
                 view! {
                     <p id="laptop-network"><strong>"笔记本网络"</strong><br/>"宁福一期 · 管理网：子网掩码 255.255.255.192；若 Windows 要求前缀长度，填 26。IP 填分配给笔记本的地址。"</p>
                     <Snippet id="server-ip" title="① 服务器屏幕 · 设置固定 IP" value=network/>
                     <Snippet id="live-password" title="② 服务器屏幕 · 设置临时密码" value={"passwd".to_owned()}/>
-                    <Snippet id="operator-key" title="③ Ubuntu · 建立本机登录密钥" value=key.to_owned()/>
-                    <p>"第一次生成密钥会问是否设置密钥口令。可以设置；密钥留在本机，之后登录可能需要这个口令。"</p>
-                    <Snippet id="install-node" title="④ Ubuntu · 开始安装" value=install/>
+                    <Snippet id="install-node" title="③ Ubuntu · 开始安装" value=install/>
                 }.into_any()
             } else { empty().into_any() }}
         </div>
         <div class="tool-pane" data-for="check">
-            {move || if let Some((_, _, ip)) = management(&node.get()) {
+            {move || if let Some(location) = SITES.iter().find(|s| s.id == site.get() && !node.get().is_empty()) {
+                let site_name = location.name;
+                let url = location.status_url;
                 view! {
-                    <Snippet id="check-node" title="Ubuntu · 检查能否登录"
-                        value=format!("ssh -o IdentitiesOnly=yes -i ~/.ssh/kun-operator -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null root@{ip} hostname")/>
+                    <h3>"查看业务状态"</h3>
+                    <p id="business-network"><strong>{site_name}</strong><br/>{location.business_prefix}</p>
+                    <p><a id="status-link" class="dashed" href=url>"打开业务状态页 ↗"</a></p>
+                    <Snippet id="status-url" title="浏览器地址" value=url.to_owned()/>
                 }.into_any()
             } else { empty().into_any() }}
         </div>

@@ -80,13 +80,15 @@ document.addEventListener("click", event => {
     "KUN 离线装机单",
     site.selectedOptions[0].textContent.trim() + " / " + node.selectedOptions[0].textContent.trim(),
     "安装包：" + site.value + "-" + node.value + "-offline.tar.zst",
+    "安装方式：" + (document.getElementById("new-site").checked ? "全新站点首次上线" : "普通安装（不自动接管）"),
+    document.getElementById("maintenance-password").textContent.trim(),
     "", heading.textContent.trim(),
     document.querySelector("#install .warning").textContent.trim(),
     "",
   ];
   const steps = document.querySelectorAll("#install ol li");
   const command = id => document.getElementById(id).textContent.trim();
-  const groups = [[], ["server-ip"], ["live-password"], ["operator-key", "install-node"]];
+  const groups = [[], ["server-ip"], ["live-password"], ["install-node"]];
   steps.forEach((step, index) => {
     lines.push((index + 1) + ". " + step.textContent.trim(), "");
     if (index === 0) lines.push(document.getElementById("laptop-network").textContent.trim(), "");
@@ -94,8 +96,13 @@ document.addEventListener("click", event => {
   });
   lines.push(document.querySelector("#check h2").textContent.trim());
   document.querySelectorAll("#check ol li").forEach(step => lines.push(step.textContent.trim(), ""));
-  lines.push(command("check-node"), "", document.querySelector("#help h2").textContent.trim(),
-    document.querySelector("#help > p:last-of-type").textContent.trim(), "");
+  lines.push(document.querySelector("#check > p:last-of-type").textContent.trim(), "",
+    "业务状态页：" + command("status-url"),
+    document.getElementById("business-network").textContent.trim(), "",
+    document.querySelector("#help h2").textContent.trim());
+  document.querySelectorAll("#help .help-item").forEach(item => {
+    lines.push(item.querySelector("h3").textContent.trim(), item.querySelector("p").textContent.trim(), "");
+  });
   const url = URL.createObjectURL(new Blob(["\ufeff", lines.join("\r\n")], {type:"text/plain;charset=utf-8"}));
   const link = document.createElement("a");
   link.href = url;
