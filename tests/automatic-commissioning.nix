@@ -6,7 +6,7 @@ let
   pkgs = import nixpkgs { system = "x86_64-linux"; };
   inherit (pkgs) lib;
   source = ../assembly;
-  reactor = flake.packages.x86_64-linux.reactor;
+  reactor = flake.lib.reactorForTest;
   inventory = {
     initialVipNode = "dataa";
     vip = "192.168.111.100/32";

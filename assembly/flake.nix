@@ -79,7 +79,7 @@
           { name = "disko"; path = node.system.build.diskoScript; }
           { name = "installer"; path = if site == "test-small-1" then installer else fieldInstaller; }
         ];
-      packages.${system}.reactor = reactor;
+      lib.reactorForTest = reactor;
       packages.${system}.default = pkgs.writeShellApplication {
         name = "kun-assemble";
         runtimeInputs = with pkgs; [ coreutils curl gnutar zstd ];
