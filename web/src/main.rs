@@ -52,11 +52,11 @@ fn Snippet(id: &'static str, title: &'static str, value: String) -> impl IntoVie
     }
 }
 
-fn management(node: &str) -> Option<(&'static str, &'static str, &'static str)> {
+fn install_network(node: &str) -> Option<(&'static str, &'static str, &'static str)> {
     match node {
-        "server-01" => Some(("eno1", "10.29.106.170/26", "10.29.106.170")),
-        "server-02" => Some(("eno1", "10.29.106.169/26", "10.29.106.169")),
-        "manager" => Some(("enp3s0", "10.29.106.182/26", "10.29.106.182")),
+        "server-01" => Some(("enp59s0f0np0", "192.168.126.238/24", "192.168.126.238")),
+        "server-02" => Some(("enp59s0f0np0", "192.168.126.239/24", "192.168.126.239")),
+        "manager" => Some(("enp2s0", "192.168.126.237/24", "192.168.126.237")),
         _ => None,
     }
 }
@@ -113,7 +113,7 @@ fn App() -> impl IntoView {
             } else { empty().into_any() }}
         </div>
         <div class="tool-pane" data-for="install">
-            {move || if let Some((nic, prefix, ip)) = management(&node.get()) {
+            {move || if let Some((nic, prefix, ip)) = install_network(&node.get()) {
                 let node = node.get();
                 let archive = format!("{}-{node}-offline-v2.tar.zst", site.get());
                 let network = format!("nmcli device status\nsudo nmcli con add type ethernet ifname {nic} con-name kun-install ipv4.method manual ipv4.addresses {prefix}\nsudo nmcli con up kun-install\nip -br addr show {nic}");
@@ -122,7 +122,7 @@ fn App() -> impl IntoView {
 tar --zstd -xOf {archive} install.sh > install.sh &&
 bash install.sh {archive} {ip} {node}{mode}"#);
                 view! {
-                    <p id="laptop-network"><strong>"笔记本网络"</strong><br/>"宁福一期 · 管理网：子网掩码 255.255.255.192；若 Windows 要求前缀长度，填 26。IP 填分配给笔记本的地址。"</p>
+                    <p id="laptop-network"><strong>"笔记本网络"</strong><br/>"宁福一期 · 业务网：子网掩码 255.255.255.0（前缀长度 24）。填现场分配给笔记本的业务网地址，不填服务器地址或业务入口地址。"</p>
                     <Snippet id="server-ip" title="① 服务器屏幕 · 设置固定 IP" value=network/>
                     <Snippet id="live-password" title="② 服务器屏幕 · 设置临时密码" value={"passwd".to_owned()}/>
                     <Snippet id="install-node" title="③ Ubuntu · 开始安装" value=install/>
