@@ -1,19 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 # Run from the operator's Linux/WSL Nix host, not from the target.
-if [[ $# != 5 ]]; then
-  echo "Usage: bash install.sh BUNDLE.tar.zst LIVECD_IPV4 KNOWN_HOSTS CONFIRM_NODE ADMIN_PUBLIC_KEY" >&2
+if [[ $# != 4 ]]; then
+  echo "Usage: bash install.sh BUNDLE.tar.zst LIVECD_IPV4 CONFIRM_NODE ADMIN_PUBLIC_KEY" >&2
   exit 2
 fi
 bundle=$1
 target=$2
-known=$(realpath -- "$3")
-confirm=$4
-admin_key=$(realpath -- "$5")
+confirm=$3
+admin_key=$(realpath -- "$4")
 [[ -s $admin_key ]]
 ssh-keygen -lf "$admin_key" >/dev/null
-[[ $target =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ && -s $known ]] || exit 2
-ssh-keygen -F "$target" -f "$known" >/dev/null
+[[ $target =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || exit 2
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 for file in identity.tsv store-roots.tsv; do
@@ -35,13 +33,14 @@ done < "$work/store-roots.tsv"
 printf 'Node: %s. Target: %s. System disk: %s.\n' "$node" "$target" "$disk" >&2
 tar --zstd -xOf "$bundle" store.export | sudo nix-store --option substitute false --import > "$work/imported"
 nix --extra-experimental-features nix-command path-info --offline "${roots[system]}" "${roots[disko]}" "${roots[installer]}" >/dev/null
-read -rsp 'LiveCD temporary password: ' SSHPASS
+read -rsp '请输入服务器 U 盘系统的临时密码（输入不显示）: ' SSHPASS
 printf '\n' >&2
 export SSHPASS
-opts=(-o "UserKnownHostsFile=$known" -o GlobalKnownHostsFile=/dev/null -o StrictHostKeyChecking=yes -o UpdateHostKeys=no)
+# Use a temporary first-use host key for this run; reject changes within the run.
+opts=(-o "UserKnownHostsFile=$work/known_hosts" -o GlobalKnownHostsFile=/dev/null -o StrictHostKeyChecking=accept-new -o UpdateHostKeys=no)
 "${roots[installer]}/bin/sshpass" -e ssh -n -F /dev/null "${opts[@]}" "nixos@$target" \
   "test \"\$(. /etc/os-release; printf %s \"\$VARIANT_ID\")\" = installer && test -b '$disk' && lsblk -d -o NAME,SIZE,MODEL '$disk'"
-echo 'This erases only the system disk shown above. Type the node name to continue:' >&2
+echo '将清空上面显示的系统盘。核对无误后，输入节点名继续:' >&2
 read -r checked
 [[ $checked == "$node" ]] || exit 2
 args=()
@@ -53,4 +52,4 @@ sudo --preserve-env=SSHPASS "${roots[installer]}/bin/nixos-anywhere" \
   --env-password --build-on local --no-substitute-on-destination --extra-files "$work/extra" \
   --option substitute false --phases kexec,disko,install --store-paths \
   "${roots[disko]}" "${roots[system]}" "${args[@]}" "nixos@$target"
-echo 'Installation finished. Power off, remove the installer USB, and boot from the system SSD.'
+echo '安装完成。请关机，拔掉安装 U 盘，再开机。'

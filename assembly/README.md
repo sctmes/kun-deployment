@@ -35,13 +35,15 @@ uses the resulting node bundle and does not fetch dependencies.
 For the offline installation laptop, have Bash, GNU tar, Zstandard, OpenSSH,
 Nix and sudo available before leaving. Boot the target with stock NixOS install
 media in UEFI mode, give the LiveCD its assigned static IP, and put the laptop
-on the same subnet. Set the LiveCD's temporary nixos password locally. Prepare
-a known_hosts entry for that IP by comparing the live key fingerprint against
-the target console. Keep the install-time operator private key on the laptop.
+on the same subnet. Set the LiveCD's temporary nixos password locally.
+No manual host fingerprint or known_hosts file is required. The installer uses a
+temporary trust-on-first-use record on the onsite LAN and discards it after
+the run. Create the maintenance key on the laptop if needed; the private key
+stays on the laptop. Only its public key is installed.
 
 ```sh
 tar --zstd -xOf NODE.tar.zst install.sh > install.sh
-bash install.sh NODE.tar.zst LIVECD_IP VERIFIED_KNOWN_HOSTS NODE OPERATOR_PUBLIC_KEY
+bash install.sh NODE.tar.zst LIVECD_IP NODE OPERATOR_PUBLIC_KEY
 ```
 
 The installer shows the configured system disk and asks for the node name.
