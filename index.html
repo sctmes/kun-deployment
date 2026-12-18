@@ -8,8 +8,8 @@
   <title>KUN · 离线装机</title>
   
 <script type="module">
-import init, * as bindings from '/kun-deployment/kun-deployment-web-e2b800484fc52759.js';
-const wasm = await init({ module_or_path: '/kun-deployment/kun-deployment-web-e2b800484fc52759_bg.wasm' });
+import init, * as bindings from '/kun-deployment/kun-deployment-web-d1f740e02fb2a9c.js';
+const wasm = await init({ module_or_path: '/kun-deployment/kun-deployment-web-d1f740e02fb2a9c_bg.wasm' });
 
 
 window.wasmBindings = bindings;
@@ -20,7 +20,7 @@ dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
 </script>
   <link rel="stylesheet" href="/kun-deployment/style-129309da18973579.css" integrity="sha384-c43a7yo9pPTpMViMRph8qux3uzHL7isyTHuvxMUmigcFwXL5ckq+dxDSvhmasJCB"/>
   
-<link rel="modulepreload" href="/kun-deployment/kun-deployment-web-e2b800484fc52759.js" crossorigin="anonymous" integrity="sha384-F6ki5T5IVmhmu0wMbUTXaYx9lIYBkfC6CO+HAMzPNlRY7hB5emG1iI28zFOXXNkA"><link rel="preload" href="/kun-deployment/kun-deployment-web-e2b800484fc52759_bg.wasm" crossorigin="anonymous" integrity="sha384-F/DezkZdWiL1Y4ORg0IZznqMdhy55Y26Ge9q7FHrWlIbdsab2TGIwDhriyUfBcn2" as="fetch" type="application/wasm"></head>
+<link rel="modulepreload" href="/kun-deployment/kun-deployment-web-d1f740e02fb2a9c.js" crossorigin="anonymous" integrity="sha384-F6ki5T5IVmhmu0wMbUTXaYx9lIYBkfC6CO+HAMzPNlRY7hB5emG1iI28zFOXXNkA"><link rel="preload" href="/kun-deployment/kun-deployment-web-d1f740e02fb2a9c_bg.wasm" crossorigin="anonymous" integrity="sha384-4LSk2MGCKyl8rG8pgxabUsoCnDhyXP5S+65W5Gdla9KzyF+DnMiD/pyoHtUd2/TL" as="fetch" type="application/wasm"></head>
 <body>
 <a class="skip" href="#content">跳到操作指南</a>
 <header class="top">
@@ -51,7 +51,7 @@ dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
         <ol>
           <li>在右边选择现场和机器。每台要安装的服务器分别制包。</li>
           <li>在 Ubuntu 窗口运行右侧「建立制包目录」，再运行「生成安装包」。等命令结束并打印 <code>.tar.zst</code> 文件路径。文件留在这台笔记本，不用解压。</li>
-          <li>带上这台笔记本和标准 NixOS 安装 U 盘。到现场不需要下载依赖。</li>
+          <li>点右侧「保存离线装机单」，把下载的文本和安装包一起留在这台笔记本。带上标准 NixOS 安装 U 盘。现场没有外网，打开装机单就能继续。</li>
         </ol>
       </section>
       <section class="chapter" id="install" data-step="install">
