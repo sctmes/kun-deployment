@@ -94,13 +94,13 @@ fn App() -> impl IntoView {
                 </label>
             </div>
             <div class="mode-choice">
-                <label for="new-site">
-                    <input type="checkbox" id="new-site" disabled=move || node.get().is_empty()
-                        prop:checked=move || new_site.get()
-                        on:change=move |ev| set_new_site.set(event_target_checked(&ev))/>
-                    "全新站点首次上线"
-                </label>
-                <sup><a class="dashed mode-help" href="#first-start-help" aria-label="何时勾选全新站点首次上线？">"[?]"</a></sup>
+                <input type="checkbox" id="new-site" aria-labelledby="new-site-label"
+                    disabled=move || node.get().is_empty()
+                    prop:checked=move || new_site.get()
+                    on:change=move |ev| set_new_site.set(event_target_checked(&ev))/>
+                <a class="dashed mode-help" href="#first-start-help">
+                    <span id="new-site-label">"全新站点首次上线"</span><sup aria-hidden="true">"[?]"</sup>
+                </a>
             </div>
         </div>
         <div class="tool-pane" data-for="bundle">
