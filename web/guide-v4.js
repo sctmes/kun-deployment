@@ -107,7 +107,7 @@ document.addEventListener("click", event => {
   lines.push(document.querySelector("#check h2").textContent.trim());
   document.querySelectorAll("#check ol li").forEach(step => lines.push(step.textContent.trim(), ""));
   lines.push(document.querySelector("#check > p:last-of-type").textContent.trim(), "",
-    "业务状态页：" + command("status-url"),
+    "KUN 就绪检查：" + command("ready-url"),
     printable("business-network"), "",
     document.querySelector("#help h2").textContent.trim());
   document.querySelectorAll("#help .help-item").forEach(item => {

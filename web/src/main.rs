@@ -4,7 +4,7 @@ use leptos::prelude::*;
 struct Site {
     id: &'static str,
     name: &'static str,
-    status_url: &'static str,
+    ready_url: &'static str,
     business_prefix: &'static str,
     nodes: &'static [(&'static str, &'static str)],
 }
@@ -12,7 +12,7 @@ struct Site {
 const SITES: &[Site] = &[Site {
     id: "ningfu-phase1",
     name: "宁福一期",
-    status_url: "http://192.168.126.236:10585/status",
+    ready_url: "http://192.168.126.236:10584/health/ready",
     business_prefix: "业务网：子网掩码 255.255.255.0（前缀长度 24）。填现场分配给这台笔记本的业务网地址。",
     nodes: &[
         ("server-01", "server-01（数据节点）"),
@@ -22,7 +22,7 @@ const SITES: &[Site] = &[Site {
 }];
 
 // Set only when the pinned assembler supports this catalog and its asset is public.
-const RELEASE: Option<(&str, &str)> = Some(("da222d84f7393412d937290ffd9fdd81c656e70e", "runtime-3.0.0-rc.1"));
+const RELEASE: Option<(&str, &str)> = Some(("f8575fbcbc2766ea970b895db5fd52fa71e2edc6", "runtime-3.0.0-rc.1"));
 
 fn command(release: Option<(&str, &str)>, site: &str, node: &str) -> Option<String> {
     let (rev, tag) = release?;
@@ -132,12 +132,12 @@ bash install.sh {archive} {ip} {node}{mode}"#);
         <div class="tool-pane" data-for="check">
             {move || if let Some(location) = SITES.iter().find(|s| s.id == site.get() && !node.get().is_empty()) {
                 let site_name = location.name;
-                let url = location.status_url;
+                let url = location.ready_url;
                 view! {
-                    <h3>"查看业务状态"</h3>
+                    <h3>"检查 KUN 是否就绪"</h3>
                     <p id="business-network"><strong>{site_name}</strong><br/>{location.business_prefix}</p>
-                    <p><a id="status-link" class="dashed" href=url>"打开业务状态页 ↗"</a></p>
-                    <Snippet id="status-url" title="浏览器地址" value=url.to_owned()/>
+                    <p><a id="ready-link" class="dashed" href=url>"打开 KUN 就绪检查 ↗"</a></p>
+                    <Snippet id="ready-url" title="浏览器地址" value=url.to_owned()/>
                 }.into_any()
             } else { empty().into_any() }}
         </div>
