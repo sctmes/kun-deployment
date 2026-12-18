@@ -16,7 +16,7 @@ let
     excludeShellChecks = [ "SC1091" ];
     text = ''
         if [[ $EUID != 0 ]]; then echo "Run from the installed console as root." >&2; exit 2; fi
-        test "$(hostname)" = ${lib.escapeShellArg nodeName}
+        test "$(uname -n)" = ${lib.escapeShellArg nodeName}
         case "''${1-}" in
           ${if data then ''
           prepare)
