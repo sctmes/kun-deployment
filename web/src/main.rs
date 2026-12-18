@@ -37,7 +37,7 @@ fn command(release: Option<(&str, &str)>, site: &str, node: &str) -> Option<Stri
   'github:sctmes/kun-deployment/{rev}?dir=assembly' -- \
   {site} {node} \
   'https://github.com/sctmes/kun-deployment/releases/download/{tag}/kun-runtime-x86_64-linux.tar.zst' \
-  "$PWD/{site}-{node}-offline.tar.zst""#
+  "$PWD/{site}-{node}-offline-v2.tar.zst""#
     ))
 }
 
@@ -112,7 +112,7 @@ fn App() -> impl IntoView {
         <div class="tool-pane" data-for="install">
             {move || if let Some((nic, prefix, ip)) = management(&node.get()) {
                 let node = node.get();
-                let archive = format!("{}-{node}-offline.tar.zst", site.get());
+                let archive = format!("{}-{node}-offline-v2.tar.zst", site.get());
                 let network = format!("nmcli device status\nsudo nmcli con add type ethernet ifname {nic} con-name kun-install ipv4.method manual ipv4.addresses {prefix}\nsudo nmcli con up kun-install\nip -br addr show {nic}");
                 let mode = if new_site.get() { " --new-site" } else { "" };
                 let install = format!(r#"cd ~/kun-install &&
@@ -156,6 +156,6 @@ mod tests {
         let cmd = command(Some(("rev", "tag")), "ningfu-phase1", "server-01").unwrap();
         assert!(cmd.contains("'github:sctmes/kun-deployment/rev?dir=assembly'"));
         assert!(cmd.contains("/releases/download/tag/"));
-        assert!(cmd.contains("\"$PWD/ningfu-phase1-server-01-offline.tar.zst\""));
+        assert!(cmd.contains("\"$PWD/ningfu-phase1-server-01-offline-v2.tar.zst\""));
     }
 }

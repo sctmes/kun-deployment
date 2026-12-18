@@ -79,7 +79,7 @@ document.addEventListener("click", event => {
   const lines = [
     "KUN 离线装机单",
     site.selectedOptions[0].textContent.trim() + " / " + node.selectedOptions[0].textContent.trim(),
-    "安装包：" + site.value + "-" + node.value + "-offline.tar.zst",
+    "安装包：" + site.value + "-" + node.value + "-offline-v2.tar.zst",
     "安装方式：" + (document.getElementById("new-site").checked ? "全新站点首次上线" : "普通安装（不自动接管）"),
     document.getElementById("maintenance-password").textContent.trim(),
     "", heading.textContent.trim(),
