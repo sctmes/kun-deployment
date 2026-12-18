@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#101010">
-  <meta name="description" content="KUN 现场装机入口：准备笔记本、选择机器、生成安装包，并按步骤离线安装。">
+  <meta name="theme-color" content="#000000">
+  <meta name="description" content="在 Windows 工作笔记本上准备 KUN 安装包，再到现场离线装机。">
   <title>KUN · 离线装机</title>
-
+  
 <script type="module">
-import init, * as bindings from '/kun-deployment/kun-deployment-web-47915e421cbaa618.js';
-const wasm = await init({ module_or_path: '/kun-deployment/kun-deployment-web-47915e421cbaa618_bg.wasm' });
+import init, * as bindings from '/kun-deployment/kun-deployment-web-e2b800484fc52759.js';
+const wasm = await init({ module_or_path: '/kun-deployment/kun-deployment-web-e2b800484fc52759_bg.wasm' });
 
 
 window.wasmBindings = bindings;
@@ -18,68 +18,84 @@ window.wasmBindings = bindings;
 dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
 
 </script>
-  <link rel="stylesheet" href="/kun-deployment/style-4adcd926336ace80.css" integrity="sha384-Bnv0/m185rtwn6fHpBae4gOuPqJBp1HJOWSEP+2gF505fyIuO9L7p6gCYMaQ/B+d"/>
-<link rel="modulepreload" href="/kun-deployment/kun-deployment-web-47915e421cbaa618.js" crossorigin="anonymous" integrity="sha384-LV8ueMxFELuYUlr5HDPTgDsVnqUUaGJMCcyV8gIX4jXlj8ypT9Xrj504dJg79QPw"><link rel="preload" href="/kun-deployment/kun-deployment-web-47915e421cbaa618_bg.wasm" crossorigin="anonymous" integrity="sha384-WCYKhxwM40l5bYHcH9sbHm02Xw83cjTOfJUu+/yD3wnz7MsRrdky4X+ID+p7VGOQ" as="fetch" type="application/wasm"></head>
+  <link rel="stylesheet" href="/kun-deployment/style-129309da18973579.css" integrity="sha384-c43a7yo9pPTpMViMRph8qux3uzHL7isyTHuvxMUmigcFwXL5ckq+dxDSvhmasJCB"/>
+  
+<link rel="modulepreload" href="/kun-deployment/kun-deployment-web-e2b800484fc52759.js" crossorigin="anonymous" integrity="sha384-F6ki5T5IVmhmu0wMbUTXaYx9lIYBkfC6CO+HAMzPNlRY7hB5emG1iI28zFOXXNkA"><link rel="preload" href="/kun-deployment/kun-deployment-web-e2b800484fc52759_bg.wasm" crossorigin="anonymous" integrity="sha384-F/DezkZdWiL1Y4ORg0IZznqMdhy55Y26Ge9q7FHrWlIbdsab2TGIwDhriyUfBcn2" as="fetch" type="application/wasm"></head>
 <body>
-<a class="skip" href="#prepare">跳到制包</a>
-<header class="top"><div class="shell nav">
+<a class="skip" href="#content">跳到操作指南</a>
+<header class="top">
   <a class="brand" href="https://kun.bigdick.live/">Kun<span>装机</span></a>
-  <nav aria-label="页面导航"><a href="#prepare">制包</a><a href="#install">安装</a><a href="#help">排错</a></nav>
-</div></header>
-<main class="shell">
-  <section class="hero">
-    <p class="eyebrow">KUN / 部署指南</p><h1>KUN 离线装机</h1>
-    <p>先联网制包，再用同一台笔记本到现场装机。<br>服务器不用连互联网，制包不用登录 GitHub。</p>
-    <a class="primary" href="#prepare">开始制包 →</a>
-  </section>
-  <ol class="steps" aria-label="装机流程">
-    <li><a href="#prepare"><b>01</b> 办公室制包</a></li>
-    <li><a href="#install"><b>02</b> 现场安装</a></li>
-    <li><a href="#check"><b>03</b> 拔盘重启</a></li>
-  </ol>
-  <section class="chapter" id="prepare">
-    <p class="eyebrow">01 / 联网准备</p><h2>准备安装包</h2>
-    <p>用你到现场也会带的工作笔记本。Windows 打开已装好 Nix 的 WSL2 终端；Linux 直接打开终端。手机可看指南，不能执行制包。</p>
-    <details><summary>第一次准备笔记本？</summary>
-      <p>请技术同事提前准备好 x86-64 Linux 或 Windows 的 WSL2 环境，以及下列工具。把命令粘贴进终端，只检查、不安装；每一项都应返回路径。还要提前确认你能使用笔记本的 sudo。</p>
-      <pre><code>command -v nix bash tar zstd ssh ssh-keygen sudo</code></pre>
-    </details>
-    <div id="selector"><noscript>请在浏览器开启 JavaScript 后再生成命令。</noscript></div>
-    <p class="hint">制包只在笔记本产生文件，不会写服务器磁盘。发布页的约 3 MB 文件会自动下载，不是完整安装包，不用手动下载或解压。</p>
-  </section>
-  <section class="chapter" id="install">
-    <p class="eyebrow">02 / 到现场</p><h2>用安装包离线装机</h2>
-    <aside class="warning"><strong>安装会清空指定系统盘。</strong> 只在约定的维护窗口操作。节点、地址或磁盘对不上就停。宁福专用包不能装到公司测试机。</aside>
-    <h3>用 U 盘启动，接到同一条网</h3>
-    <p>用标准 NixOS 安装 U 盘以 UEFI 启动。笔记本和服务器接同一现场 LAN，分别使用分配好的固定地址。只做同网段离线安装时，不用填网关或 DNS。</p>
-    <details><summary>在服务器上设置固定 IP</summary>
-      <p>在服务器控制台执行。先看哪块网卡插着网线。下面网卡名、地址和掩码只是例子，用本次节点清单上的值替换，再看最后一行是否显示正确地址。</p>
-      <pre><code>nmcli device status
-sudo nmcli con add type ethernet ifname enp3s0 con-name kun-install ipv4.method manual ipv4.addresses 192.0.2.20/24
-sudo nmcli con up kun-install
-ip -br addr show enp3s0</code></pre>
-    </details>
-    <h3>在笔记本运行安装器</h3>
-    <p>出发前请技术同事提供节点清单和运维公钥（.pub）。服务器从 U 盘启动并设好 IP 后，再对照服务器控制台核对本次启动的 SSH 主机指纹，在笔记本保存为安装器使用的 <code>known_hosts</code> 文件。若重启了 U 盘系统，重新核对，不沿用未经确认的记录。在服务器控制台执行 <code>passwd</code> 为当前 <code>nixos</code> 用户设置临时密码，只在安装器提示时输入。</p>
-    <details><summary>查看笔记本上的安装命令</summary>
-      <p>进入安装包所在目录。下方以 server-01 为例，先换成实际地址及已准备好的文件；安装其他节点时同时换包名和节点名。看到脚本显示的系统盘后，核对无误才输入节点名确认。</p>
-      <pre><code>tar --zstd -xOf ningfu-phase1-server-01.tar.zst install.sh &gt; install.sh
-bash install.sh ningfu-phase1-server-01.tar.zst 192.0.2.20 ./verified_known_hosts server-01 ./operator.pub</code></pre>
-      <p>工具会自动导入离线包。不用手工解压整包、现场下载 Nix 依赖或给安装包验签。核对 SSH 主机记录是为了确认连的是对的机器。</p>
-    </details>
-  </section>
-  <section class="chapter" id="check">
-    <p class="eyebrow">03 / 装完后</p><h2>拔掉 U 盘，从系统盘启动</h2>
-    <p>看到完成提示后，关闭服务器、拔掉安装 U 盘，再开机。用笔记本按节点清单上的固定地址连回，确认系统正常启动、能登录。数据副本和业务入口由技术负责人接手，不要自行启用 VIP。</p>
-  </section>
-  <section class="chapter" id="help">
-    <p class="eyebrow">帮助</p><h2>遇到问题怎么办？</h2>
-    <details><summary>下不了组件，或制不出包</summary><p>确认笔记本仍联网，保存终端第一条报错。不用先去注册 GitHub。如提示输出文件已存在，在空目录重新复制命令，不要覆盖来源不明的包。</p></details>
-    <details><summary>连不上机器，或提示磁盘不匹配</summary><p>检查网线和两边固定地址。SSH 身份、节点或磁盘不匹配就停，不忽略提示、不换盘去试。</p></details>
-    <details id="office"><summary>本轮只在公司验一台测试机</summary><p>先用工作笔记本按「宁福一期 → server-01」制包，验证公司网络可以下载和构建；<strong>不要拿这个包安装公司机</strong>。把制包结果、测试机的系统盘稳定名称和容量、网卡名、两端测试地址回给技术负责人，拿到公司测试机专用包后，再在隔离网段安装。只验安装、拔 U 盘重启、连回和一次 KUN 基本检查。</p></details>
-    <p>反馈时写明卡在哪一步、附第一条报错；成功就回文件名或「拔盘后能启动、能连回」。不要贴密码或私钥。</p>
-  </section>
+  <nav aria-label="装机步骤">
+    <a href="#prepare" aria-current="step">准备</a><a href="#bundle">制包</a><a href="#install">安装</a><a href="#check">重启</a><a href="#help">帮助</a>
+  </nav>
+</header>
+<main class="shell" id="content">
+  <div class="intro">
+    <p class="eyebrow">KUN / 现场部署</p>
+    <h1>离线装机</h1>
+    <p>在办公室用 Windows 笔记本做好安装包，到现场用同一台笔记本装机。服务器不用上网，你也不用注册 GitHub。</p>
+  </div>
+  <div class="workspace">
+    <div class="chapters">
+      <section class="chapter" id="prepare" data-step="prepare">
+        <p class="eyebrow">01 / 出发前 · 第一次做</p><h2>准备 Windows 笔记本</h2>
+        <ol>
+          <li>让笔记本联网。在 Windows 开始菜单搜索 <strong>PowerShell</strong>，右键选「以管理员身份运行」，复制右边第一条命令，粘贴并按回车。若提示重启，重启后从开始菜单打开 <strong>Ubuntu 24.04 LTS</strong>。</li>
+          <li>第一次打开 Ubuntu 时，按提示给自己建一个用户名和密码。输入密码时屏幕不显示字符，这是正常的。以后 Ubuntu 里的 <code>sudo</code> 要用这个密码。</li>
+          <li>在 <strong>Ubuntu 窗口</strong>依次运行右侧的 Ubuntu 命令。第一条装基础工具，第二条装 Nix。看到安装结束后关闭 Ubuntu，再从开始菜单打开一次。运行检查命令，看到 Nix 版本号就可以继续。</li>
+        </ol>
+        <p class="muted">已经在这台笔记本上装过 WSL2、Nix 和所列工具？直接到下一步。Windows 提示没有管理员权限时，用有安装权限的工作电脑准备；不用换服务器或现场网络。</p>
+      </section>
+      <section class="chapter" id="bundle" data-step="bundle">
+        <p class="eyebrow">02 / 出发前 · 保持联网</p><h2>给这台服务器制包</h2>
+        <ol>
+          <li>在右边选择现场和机器。每台要安装的服务器分别制包。</li>
+          <li>在 Ubuntu 窗口运行右侧「建立制包目录」，再运行「生成安装包」。等命令结束并打印 <code>.tar.zst</code> 文件路径。文件留在这台笔记本，不用解压。</li>
+          <li>带上这台笔记本和标准 NixOS 安装 U 盘。到现场不需要下载依赖。</li>
+        </ol>
+      </section>
+      <section class="chapter" id="install" data-step="install">
+        <p class="eyebrow">03 / 到现场 · 服务器不联网</p><h2>启动安装 U 盘并装机</h2>
+        <p class="warning"><strong>安装会清空指定系统盘。</strong> 只在约定的维护窗口执行；节点、固定地址或磁盘型号对不上就停。</p>
+        <ol>
+          <li>服务器从标准 NixOS 安装 U 盘以 UEFI 模式启动。笔记本和服务器用网线接入同一个现场网络。没有 DHCP：在 Windows 的「设置 → 网络和 Internet → 以太网 → IP 分配 → 编辑」选手动 IPv4，填分给<strong>笔记本</strong>的地址和子网掩码（宁福管理网为 255.255.255.192；若界面问前缀长度，填 26）；不要抄服务器地址。同网段安装不用填网关或 DNS。</li>
+          <li>在<strong>服务器屏幕</strong>上执行右侧「给服务器设固定 IP」。最后一行要看到所选机器的地址；网卡显示没接线时先对照网口。</li>
+          <li>仍在<strong>服务器屏幕</strong>上，输入 <code>passwd</code> 并回车。看到 <code>New password</code> 时输入你本次临时设的密码；看到 <code>Retype new password</code> 时再输入一遍。两次都不显示字符。看到 <code>password updated successfully</code> 再往下走。这个密码只给当前 U 盘系统的 <code>nixos</code> 用户用，不是 Windows 或 Ubuntu 的密码，拔掉 U 盘后也不再有效。</li>
+          <li>回到<strong>笔记本的 Ubuntu</strong>，运行「建立本机登录密钥」，再运行「开始安装」。若先提示 <code>[sudo]</code>，输入你在笔记本 Ubuntu 建的密码；看到「服务器 U 盘系统的临时密码」才输入上一步设的密码。安装器会显示系统盘，请核对后再输入节点名确认。</li>
+        </ol>
+      </section>
+      <section class="chapter" id="check" data-step="check">
+        <p class="eyebrow">04 / 安装完成</p><h2>拔 U 盘，再开机</h2>
+        <ol>
+          <li>看到「安装完成」后关机，拔掉 U 盘，再开机。屏幕应从系统盘启动。</li>
+          <li>回到<strong>同一台笔记本的 Ubuntu</strong>，运行右边「检查能否登录」。显示所选机器名就是连到了正式系统。这里用本机密钥，不用再输服务器的临时密码。</li>
+        </ol>
+        <p>这一环的结果是「系统能从硬盘启动并登录」，不是「业务已经上线」。</p>
+      </section>
+      <section class="chapter" id="help" data-step="help">
+        <p class="eyebrow">帮助</p><h2>连不上机器，或提示磁盘不匹配</h2>
+        <p>连不上先查网线、Windows 固定 IP 和服务器屏幕上的 IP。磁盘不匹配就停，不要换盘重试。回报所选机器、卡住的步骤和第一条报错，不要附密码。</p>
+      </section>
+    </div>
+    <aside class="tools" id="tools" data-active="prepare" aria-label="当前步骤的工具">
+      <div class="tool-head"><span class="lamp" aria-hidden="true"></span> 操作台<button type="button" id="toggle-tools" aria-expanded="false" aria-controls="tool-body">展开命令</button></div>
+      <div id="tool-body">
+      <div class="tool-pane" data-for="prepare">
+        <h3>准备笔记本</h3>
+        <div class="snippet"><div><strong>① Windows · 管理员 PowerShell</strong><button data-copy="wsl" type="button">复制</button></div><pre><code id="wsl">wsl --install -d Ubuntu-24.04</code></pre></div>
+        <div class="snippet"><div><strong>② Ubuntu · 安装基础工具</strong><button data-copy="packages" type="button">复制</button></div><pre><code id="packages">sudo apt update &amp;&amp; sudo apt install -y curl xz-utils zstd openssh-client</code></pre></div>
+        <div class="snippet"><div><strong>③ Ubuntu · 安装 Nix</strong><button data-copy="nix" type="button">复制</button></div><pre><code id="nix">curl -fsSL https://nixos.org/nix/install -o /tmp/kun-nix-install.sh &amp;&amp; sh /tmp/kun-nix-install.sh --daemon --yes</code></pre></div>
+        <div class="snippet"><div><strong>④ Ubuntu · 重开窗口后检查</strong><button data-copy="verify" type="button">复制</button></div><pre><code id="verify">nix --version</code></pre></div>
+        <a class="quiet-link" href="https://learn.microsoft.com/zh-cn/windows/wsl/install">微软的 WSL 安装说明 ↗</a>
+      </div>
+      <div id="selector"><noscript>请启用 JavaScript，以生成对应机器的命令。</noscript></div>
+      <div class="tool-pane" data-for="help"><h3>先停在当前步骤</h3><p>保留屏幕上的第一条报错，不要猜测地址或磁盘。</p></div>
+      <p class="copy-state" id="copy-state" role="status"></p>
+      </div>
+    </aside>
+  </div>
 </main>
-<footer class="shell"><a href="https://kun.bigdick.live/">KUN 产品网站</a><a href="https://github.com/sctmes/kun-deployment/releases/tag/runtime-3.0.0-rc.1">版本说明</a></footer>
+<footer class="shell"><a href="https://kun.bigdick.live/">KUN 产品网站 ↗</a><a href="https://github.com/sctmes/kun-deployment/releases/tag/runtime-3.0.0-rc.1">版本说明 ↗</a></footer>
+<script type="module" src="./guide.js"></script>
 </body>
 </html>
