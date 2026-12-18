@@ -29,13 +29,25 @@
     <div class="chapters">
       <section class="chapter" id="prepare" data-step="prepare">
         <p class="eyebrow">01 / 出发前 · 第一次做</p><h2>准备 Windows 笔记本</h2>
-        <p class="muted">已装好 WSL2、Nix 和基础工具？<a class="dashed" href="#bundle">跳到制包 →</a></p>
+        <p class="muted">已装好 WSL2、Nix 和基础工具？<a class="dashed" href="#live-usb">跳到制作启动 U 盘 →</a> 两样都准备好了就<a class="dashed" href="#bundle">直接去制包</a>。</p>
         <ol>
           <li>让笔记本联网。在 Windows 开始菜单搜索 <strong>PowerShell</strong>，右键选「以管理员身份运行」，复制操作台第一条命令，粘贴并按回车。若提示重启，重启后从开始菜单打开 <strong>Ubuntu 24.04 LTS</strong>。</li>
           <li>第一次打开 Ubuntu 时，按提示给自己建一个用户名和密码。输入密码时屏幕不显示字符，这是正常的。以后 Ubuntu 里的 <code>sudo</code> 要用这个密码。</li>
           <li>在 <strong>Ubuntu 窗口</strong>依次运行操作台里的 Ubuntu 命令。第一条装基础工具，第二条装 Nix。看到安装结束后关闭 Ubuntu，再从开始菜单打开一次。运行检查命令，看到 Nix 版本号就可以继续。</li>
         </ol>
         <p class="muted">这一步只做一次。安装 WSL 需要 Windows 管理员权限。</p>
+        <div class="help-item" id="live-usb">
+          <h3>制作 NixOS 启动 U 盘（LiveCD）</h3>
+          <p>在有网的地方用 <strong>Windows</strong> 制作，不用打开 Ubuntu。这个 U 盘只负责启动服务器；KUN 的 <code>.tar.zst</code> 安装包仍留在笔记本上。</p>
+          <ol>
+            <li>准备一个<strong>至少 8 GB、可以清空</strong>的 U 盘。先备份里面的文件，拔掉其他移动硬盘和 U 盘，免得选错。</li>
+            <li>打开 <a class="dashed" href="https://nixos.org/download/#nixos">NixOS 官方下载页 ↗</a>，在「Minimal ISO image」下点「Download (64-bit Intel/AMD)」。下载的是 <code>.iso</code> 文件，不选 ARM，也不用解压。</li>
+            <li>打开 <a class="dashed" href="https://rufus.ie/zh/">Rufus 中文下载页 ↗</a>，普通 Intel/AMD 笔记本选 Windows x64 便携版，下载后双击运行。Windows 若弹出管理员确认，点「是」。</li>
+            <li>插上 U 盘。在 Rufus 的「设备」里按名称和容量确认选中这只 U 盘，然后点「选择」打开刚下载的 <code>.iso</code>。点「开始」；如果弹出写入方式选择，选「以 DD 镜像模式写入」。看到清除数据提示时，再核对一次设备，然后确认。<strong>不要只把 ISO 文件拖进 U 盘。</strong></li>
+            <li>等进度完成、状态回到「准备就绪」，关闭 Rufus，从 Windows 安全弹出 U 盘。若 Windows 提示需要格式化，点「取消」，不要格式化。</li>
+          </ol>
+          <p>已有做好的 NixOS 启动 U 盘？<a class="dashed" href="#bundle">跳到制包 →</a></p>
+        </div>
       </section>
       <section class="chapter" id="bundle" data-step="bundle">
         <p class="eyebrow">02 / 出发前 · 保持联网</p><h2>给这台服务器制包</h2>
@@ -50,7 +62,7 @@
         <p class="eyebrow">03 / 到现场 · 服务器不联网</p><h2>启动安装 U 盘并装机</h2>
         <p class="warning"><strong>安装会清空指定系统盘。</strong> 只在约定的维护窗口执行；节点、固定地址或磁盘型号对不上就停。</p>
         <ol>
-          <li>服务器从标准 NixOS 安装 U 盘以 UEFI 模式启动。笔记本和服务器用网线接入同一个现场网络。没有 DHCP：在 Windows 的「设置 → 网络和 Internet → 以太网 → IP 分配 → 编辑」选手动 IPv4，填分给<strong>笔记本</strong>的地址，子网掩码或前缀长度看操作台的「笔记本网络」。同网段安装不用填网关或 DNS。</li>
+          <li>把 NixOS 启动 U 盘插到<strong>服务器</strong>，开机时按屏幕提示打开启动菜单（Boot Menu），选带 <code>UEFI:</code> 标记的 U 盘项。进入 NixOS 菜单后选默认启动项，等到看到 <code>nixos@</code> 开头的命令提示符。不用在服务器上另开安装程序。若屏幕明确提示 Secure Boot 拦截，按现场规定处理后再启动。笔记本和服务器用网线接入同一个现场网络。没有 DHCP：在 Windows 的「设置 → 网络和 Internet → 以太网 → IP 分配 → 编辑」选手动 IPv4，填分给<strong>笔记本</strong>的地址，子网掩码或前缀长度看操作台的「笔记本网络」。同网段安装不用填网关或 DNS。</li>
           <li>在<strong>服务器屏幕</strong>上执行操作台中的「设置固定 IP」。最后一行要看到所选机器的地址；网卡显示没接线时先对照网口。</li>
           <li>仍在<strong>服务器屏幕</strong>上，输入 <code>passwd</code> 并回车。看到 <code>New password</code> 时输入你本次临时设的密码；看到 <code>Retype new password</code> 时再输入一遍。两次都不显示字符。看到 <code>password updated successfully</code> 再往下走。这个密码只给当前 U 盘系统的 <code>nixos</code> 用户用，不是 Windows 或 Ubuntu 的密码，拔掉 U 盘后也不再有效。</li>
           <li>回到<strong>笔记本的 Ubuntu</strong>，运行「开始安装」。提示 <code>[sudo]</code> 就输笔记本 Ubuntu 的密码；提示「服务器 U 盘系统的临时密码」就输刚才在服务器上设的密码。核对系统盘后，按提示输入节点名。若你选了首次上线，还要按提示输入「全新站点」确认。看到「站点登录密码」时，输入出发前向维护者领的现场维护密码，再输入一遍确认。不要把任何密码粘进命令。</li>
