@@ -72,11 +72,11 @@ in
     preferred-nodes-policy = "start-only"
   '';
 
-  # Never start VIP from Reactor or boot. The operator must first establish
-  # that any previous owner has released the address or is isolated.
+  # Not a boot or Reactor target. Only one-shot fresh commissioning may
+  # publish it automatically; otherwise establish prior owner isolation first.
   systemd.services.kun-ready.unitConfig.PropagatesStopTo = "kun-vip.service";
   systemd.services.kun-vip = {
-    description = "Publish KUN business address after operator confirms isolation";
+    description = "Publish the authorized KUN business address";
     requisite = [ "kun-ready.service" ];
     after = [ "kun-ready.service" ];
     path = with pkgs; [ drbd gnugrep curl ];

@@ -5,26 +5,16 @@ let
   data = local.role == "data";
   source = nodeName == inventory.initialVipNode;
   disk = if data then local.disks.data.byId else "";
-in
-{
-  systemd.tmpfiles.rules = [ "d /var/lib/drbd 0755 root root -" ];
-  systemd.services.kun-replica = {
-    wantedBy = [ "multi-user.target" ];
-    wants = [ "network-online.target" ];
-    after = [ "network-online.target" ];
-    unitConfig.ConditionPathExists = [ "/var/lib/kun-replica-enrolled" ];
-    serviceConfig = {
-      Type = "oneshot";
-      RemainAfterExit = true;
-      ExecStart = "${pkgs.drbd}/bin/drbdadm up r0";
-      ExecStop = "${pkgs.drbd}/bin/drbdadm down r0";
-    };
-  };
-  environment.systemPackages = with pkgs; [
-    (writeShellApplication {
-      name = "kun-first-start";
-      runtimeInputs = [ coreutils drbd util-linux e2fsprogs gnugrep systemd ];
-      text = ''
+  names = builtins.attrNames inventory.nodes;
+  peer = if data then builtins.head (builtins.filter (name: name != nodeName && inventory.nodes.${name}.role == "data") names) else "";
+  witness = builtins.head (builtins.filter (name: inventory.nodes.${name}.role == "witness") names);
+  pending = "/var/lib/kun-new-site-pending";
+  matching = pkgs.writeText "kun-first-start-state.sh" (builtins.readFile ./first-start-state.sh);
+  manual = pkgs.writeShellApplication {
+    name = "kun-first-start";
+    runtimeInputs = with pkgs; [ coreutils drbd util-linux e2fsprogs gnugrep gawk systemd ];
+    excludeShellChecks = [ "SC1091" ];
+    text = ''
         if [[ $EUID != 0 ]]; then echo "Run from the installed console as root." >&2; exit 2; fi
         test "$(hostname)" = ${lib.escapeShellArg nodeName}
         case "''${1-}" in
@@ -32,11 +22,12 @@ in
           prepare)
             disk=${lib.escapeShellArg disk}
             [[ $# == 2 && $2 == ${lib.escapeShellArg nodeName} && -b $disk ]]
-            ! systemctl is-active --quiet kun-replica.service
+            if systemctl is-active --quiet kun-replica.service; then exit 1; fi
             test ! -e /var/lib/kun-replica-enrolled
             # Do not overwrite a volume with existing metadata or a signature.
             # Erasing the confirmed old RAID volume is a separate field step.
-            [[ -z "$(wipefs -n --noheadings -o TYPE "$disk")" ]]
+            signatures="$(wipefs -n --noheadings -o TYPE "$disk")"
+            if [[ -n $signatures ]]; then echo "Designated replica disk is not blank; stop and contact the maintainer." >&2; exit 1; fi
             drbdadm create-md r0 < /dev/null
             touch /var/lib/kun-replica-enrolled
             systemctl start kun-replica.service
@@ -51,18 +42,20 @@ in
           ${lib.optionalString source ''
           seed)
             [[ $# == 2 && $2 == ${lib.escapeShellArg nodeName} ]]
-            ! systemctl is-active --quiet drbd-reactor.service
+            if systemctl is-active --quiet drbd-reactor.service; then exit 1; fi
             state="$(drbdsetup events2 --now r0)"
-            grep -Eq '^exists resource [^ ]+ role:Secondary( |$)' <<< "$state" || { echo "Unexpected replication state:" >&2; echo "$state" >&2; exit 1; }
-            grep -Eq '^exists device .*disk:Inconsistent( |$)' <<< "$state" || { echo "Unexpected replication state:" >&2; echo "$state" >&2; exit 1; }
-            # The peer data node must be newly initialized too, not an
-            # existing healthy copy. The diskless witness is never a source.
-            grep -Eq '^exists peer-device .*peer-disk:Inconsistent( |$)' <<< "$state" || { echo "Unexpected replication state:" >&2; echo "$state" >&2; exit 1; }
-            test "$(grep -Ec '^exists connection .*connection:Connected( |$)' <<< "$state")" -eq 2
+            source ${matching}
+            ready_to_seed ${lib.escapeShellArg peer} ${lib.escapeShellArg witness} <<< "$state" || {
+              echo "Unexpected replication state; refusing to seed:" >&2
+              echo "$state" >&2
+              exit 1
+            }
             drbdadm primary r0 --force
-            drbdsetup events2 --now r0 | grep -E '^exists device .*quorum:yes( |$)' >/dev/null
+            state="$(drbdsetup events2 --now r0)"
+            grep -E '^exists device .*quorum:yes( |$)' <<< "$state" >/dev/null
             test -b /dev/drbd0
-            [[ -z "$(wipefs -n --noheadings -o TYPE /dev/drbd0)" ]]
+            signatures="$(wipefs -n --noheadings -o TYPE /dev/drbd0)"
+            [[ -z $signatures ]]
             mkfs.ext4 /dev/drbd0
             drbdadm secondary r0
             ;;
@@ -82,6 +75,59 @@ in
             ;;
         esac
       '';
-    })
-  ];
+  };
+  commission = pkgs.writeShellApplication {
+    name = "kun-new-site";
+    runtimeInputs = with pkgs; [ manual coreutils drbd util-linux gawk systemd curl iputils ];
+    text = ''
+      ${builtins.readFile ./first-start-auto.sh}
+    '';
+  };
+in
+{
+  systemd.tmpfiles.rules = [ "d /var/lib/drbd 0755 root root -" ];
+  systemd.services.kun-replica = {
+    wantedBy = [ "multi-user.target" ];
+    wants = [ "network-online.target" ];
+    after = [ "network-online.target" ];
+    unitConfig.ConditionPathExists = [ "/var/lib/kun-replica-enrolled" ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      ExecStart = "${pkgs.drbd}/bin/drbdadm up r0";
+      ExecStop = "${pkgs.drbd}/bin/drbdadm down r0";
+    };
+  };
+  systemd.timers.kun-new-site = {
+    description = "Wait for peers when commissioning a new KUN site";
+    wantedBy = [ "timers.target" ];
+    unitConfig.ConditionPathExists = pending;
+    timerConfig = {
+      OnBootSec = "15s";
+      OnUnitInactiveSec = "30s";
+      AccuracySec = "5s";
+    };
+  };
+  systemd.services.kun-new-site = {
+    description = "Commission an explicitly opted-in blank KUN site";
+    wants = [ "network-online.target" ];
+    after = [ "network-online.target" ];
+    unitConfig.ConditionPathExists = [ pending "!/var/lib/kun-maintenance" ];
+    environment = {
+      KUN_NODE = nodeName;
+      KUN_DATA = if data then "yes" else "no";
+      KUN_SOURCE = if source then "yes" else "no";
+      KUN_PEER = peer;
+      KUN_WITNESS = witness;
+      KUN_BUSINESS_NIC = local.interfaces.business.name;
+      KUN_VIP = builtins.head (lib.splitString "/" inventory.vip);
+      KUN_FIRST_START_STATE = matching;
+    };
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = "${commission}/bin/kun-new-site";
+      TimeoutStartSec = "10min";
+    };
+  };
+  environment.systemPackages = [ manual ];
 }
