@@ -79,24 +79,36 @@ document.addEventListener("click", event => {
   const lines = [
     "KUN 离线装机单",
     site.selectedOptions[0].textContent.trim() + " / " + node.selectedOptions[0].textContent.trim(),
-    "安装包：" + site.value + "-" + node.value + "-offline.tar.zst",
+    "安装包：" + site.value + "-" + node.value + "-offline-v2.tar.zst",
+    "安装方式：" + (document.getElementById("new-site").checked ? "全新站点首次上线" : "普通安装（不自动接管）"),
+    document.getElementById("maintenance-password").textContent.trim(),
     "", heading.textContent.trim(),
     document.querySelector("#install .warning").textContent.trim(),
     "",
   ];
+  const printable = id => {
+    const element = document.getElementById(id).cloneNode(true);
+    for (const br of element.querySelectorAll("br")) br.replaceWith(" · ");
+    return element.textContent.trim();
+  };
   const steps = document.querySelectorAll("#install ol li");
   const command = id => document.getElementById(id).textContent.trim();
-  const groups = [[], ["server-ip"], ["live-password"], ["operator-key", "install-node"]];
+  const groups = [[], ["server-ip"], ["live-password"], ["install-node"]];
   steps.forEach((step, index) => {
     lines.push((index + 1) + ". " + step.textContent.trim(), "");
-    if (index === 0) lines.push(document.getElementById("laptop-network").textContent.trim(), "");
+    if (index === 0) lines.push(printable("laptop-network"), "");
     for (const id of groups[index]) lines.push(command(id), "");
   });
   lines.push(document.querySelector("#check h2").textContent.trim());
   document.querySelectorAll("#check ol li").forEach(step => lines.push(step.textContent.trim(), ""));
-  lines.push(command("check-node"), "", document.querySelector("#help h2").textContent.trim(),
-    document.querySelector("#help > p:last-of-type").textContent.trim(), "");
-  const url = URL.createObjectURL(new Blob(["\ufeff", lines.join("\r\n")], {type:"text/plain;charset=utf-8"}));
+  lines.push(document.querySelector("#check > p:last-of-type").textContent.trim(), "",
+    "业务状态页：" + command("status-url"),
+    printable("business-network"), "",
+    document.querySelector("#help h2").textContent.trim());
+  document.querySelectorAll("#help .help-item").forEach(item => {
+    lines.push(item.querySelector("h3").textContent.trim(), item.querySelector("p").textContent.trim(), "");
+  });
+  const url = URL.createObjectURL(new Blob(["\ufeff", lines.join("\n").replace(/\r?\n/g, "\r\n")], {type:"text/plain;charset=utf-8"}));
   const link = document.createElement("a");
   link.href = url;
   link.download = site.value + "-" + node.value + "-装机单.txt";
