@@ -38,6 +38,7 @@
         <p class="muted">这一步只做一次。安装 WSL 需要 Windows 管理员权限。</p>
         <div class="help-item" id="live-usb">
           <h3>制作 NixOS 启动 U 盘（LiveCD）</h3>
+          <p>已有做好的 NixOS 启动 U 盘？<a class="dashed" href="#bundle">跳到制包 →</a></p>
           <p>在有网的地方用 <strong>Windows</strong> 制作，不用打开 Ubuntu。这个 U 盘只负责启动服务器；KUN 的 <code>.tar.zst</code> 安装包仍留在笔记本上。</p>
           <ol>
             <li>准备一个<strong>至少 8 GB、可以清空</strong>的 U 盘。先备份里面的文件，拔掉其他移动硬盘和 U 盘，免得选错。</li>
@@ -46,7 +47,6 @@
             <li>插上 U 盘。在 Rufus 的「设备」里按名称和容量确认选中这只 U 盘，然后点「选择」打开刚下载的 <code>.iso</code>。点「开始」；如果弹出写入方式选择，选「以 DD 镜像模式写入」。看到清除数据提示时，再核对一次设备，然后确认。<strong>不要只把 ISO 文件拖进 U 盘。</strong></li>
             <li>等进度完成、状态回到「准备就绪」，关闭 Rufus，从 Windows 安全弹出 U 盘。若 Windows 提示需要格式化，点「取消」，不要格式化。</li>
           </ol>
-          <p>已有做好的 NixOS 启动 U 盘？<a class="dashed" href="#bundle">跳到制包 →</a></p>
         </div>
       </section>
       <section class="chapter" id="bundle" data-step="bundle">
