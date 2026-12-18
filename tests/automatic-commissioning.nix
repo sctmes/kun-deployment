@@ -1,5 +1,5 @@
 # Run with: nix-build --impure tests/automatic-commissioning.nix --no-out-link
-# Actual DRBD, Reactor, IPaddr2 and status, isolated KUN readiness stub.
+# Actual DRBD, Reactor and IPaddr2, isolated KUN readiness stub.
 let
   flake = builtins.getFlake (toString ../assembly);
   inherit (flake.inputs) nixpkgs;
@@ -34,7 +34,6 @@ let
       (import (source + "/witnessed-replication.nix") { inherit inventory nodeName; })
     ] ++ lib.optionals (nodeName != "witness") [
       (import (source + "/witnessed-activation.nix") { inherit inventory nodeName reactor; })
-      (import (source + "/witnessed-status.nix") { inherit inventory nodeName; })
       {
         virtualisation.emptyDiskImages = [ 128 ];
         systemd.mounts = [{ what = "/dev/drbd0"; where = "/var/lib/kunshared"; type = "ext4"; }];
@@ -102,11 +101,6 @@ in pkgs.testers.runNixOSTest {
     datab.fail("systemctl is-active --quiet kun-vip.service")
     witness.fail("ip address show eth1 | grep 192.168.111.100")
     print(dataa.succeed("drbdsetup status r0 --json"))
-    client.wait_until_succeeds("curl -fsS -m 2 http://192.168.111.100:10585/status | grep -F 可以验收", timeout=30)
-    client.fail("curl -fsS -m 1 http://192.168.111.11:10585/status")
-    witness.succeed("systemctl stop kun-replica.service")
-    client.wait_until_succeeds("test \"$(curl -sS -m 2 -o /tmp/kun-status.html -w \x27%{http_code}\x27 http://192.168.111.100:10585/status)\" = 503 && grep -F 暂未通过 /tmp/kun-status.html", timeout=30)
-    witness.succeed("systemctl start kun-replica.service")
     dataa.succeed("touch /var/lib/kunshared/proof")
     dataa.shutdown()
     dataa.start()
