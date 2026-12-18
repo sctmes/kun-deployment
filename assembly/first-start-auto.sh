@@ -51,7 +51,13 @@ if [[ $KUN_DATA == yes ]]; then
             echo "Waiting for KUN on the initial data node."
             exit 0
         fi
+        if [[ -f $stamp-vip-conflict ]]; then
+            echo "Initial VIP conflict requires maintainer review." >&2
+            exit 1
+        fi
         if ! arping -D -c 2 -w 3 -I "$KUN_BUSINESS_NIC" "$KUN_VIP"; then
+            touch "$stamp-vip-conflict"
+            sync -f "$stamp-vip-conflict"
             echo "VIP duplicate-address check failed; no VIP was published." >&2
             exit 1
         fi
