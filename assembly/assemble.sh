@@ -1,15 +1,15 @@
 umask 077
-if [[ $# != 4 ]]; then
-  echo "Usage: kun-assemble SITE NODE RUNTIME_TAR_ZST_OR_HTTPS_URL OUTPUT_TAR_ZST" >&2
+if [[ $# != 3 ]]; then
+  echo "Usage: kun-assemble SITE RUNTIME_TAR_ZST_OR_HTTPS_URL OUTPUT_TAR_ZST" >&2
   exit 2
 fi
-case "$1/$2" in
-  test-small-1/standalone|ningfu-phase1/server-01|ningfu-phase1/server-02|ningfu-phase1/manager) ;;
-  *) echo "Unknown site or node: $1/$2" >&2; exit 2 ;;
+case "$1" in
+  test-small-1|ningfu-phase1) ;;
+  *) echo "Unknown site: $1" >&2; exit 2 ;;
 esac
-export KUN_SITE=$1 KUN_NODE=$2
-src=$3
-out=$(realpath -m -- "$4")
+export KUN_SITE=$1
+src=$2
+out=$(realpath -m -- "$3")
 if [[ -e "$out" || -L "$out" ]]; then
   echo "Output already exists: $out" >&2
   exit 2
@@ -42,32 +42,40 @@ for name in kun order_statistics.surli extension.surql \
   fi
 done
 export KUN_RUNTIME_DIRECTORY="$work/runtime"
-echo "Preparing NixOS, disk layout and installer for $KUN_SITE/$KUN_NODE..." >&2
+echo "Preparing NixOS, disk layout and installer for $KUN_SITE..." >&2
 roots=$(timeout 45m nix --extra-experimental-features 'nix-command flakes' build --impure --no-link \
   --print-out-paths --option accept-flake-config false --option connect-timeout 20 \
   --expr \
   '(builtins.getFlake ("path:" + builtins.getEnv "KUN_ASSEMBLY_FLAKE")).lib.bundleRoots {
     site = builtins.getEnv "KUN_SITE";
-    nodeName = builtins.getEnv "KUN_NODE";
     runtime = builtins.path { path = /. + builtins.getEnv "KUN_RUNTIME_DIRECTORY"; name = "kun-runtime-input"; };
   }')
+# One closure over all selected systems and the shared installer.
+paths=("$(readlink -- "$roots/installer")")
+metadata=(store-roots.tsv)
+if [[ -f $roots/install.sh ]]; then
+  install -m644 "$roots/install.sh" "$work/bundle/install.sh"
+  install -m644 "$roots/site.tsv" "$work/bundle/site.tsv"
+  metadata=(install.sh site.tsv store-roots.tsv)
+fi
 {
-  for name in system disko installer; do
-    printf '%s\t%s\n' "$name" "$(readlink -- "$roots/$name")"
+  printf 'installer\t%s\n' "${paths[0]}"
+  for system_link in "$roots"/*/system; do
+    node=${system_link%/system}
+    node_name=${node##*/}
+    system=$(readlink -- "$system_link")
+    disko=$(readlink -- "$node/disko")
+    printf '%s\t%s\t%s\n' "$node_name" "$system" "$disko"
+    paths+=("$system" "$disko")
+    if [[ -f $node/identity.tsv ]]; then
+      install -Dm644 "$node/identity.tsv" "$work/bundle/nodes/$node_name.tsv"
+      metadata+=("nodes/$node_name.tsv")
+    fi
   done
 } > "$work/bundle/store-roots.tsv"
-mapfile -t paths < <(cut -f2 "$work/bundle/store-roots.tsv")
 nix-store --query --requisites "${paths[@]}" > "$work/dependencies"
 mapfile -t dependencies < "$work/dependencies"
 nix-store --export "${dependencies[@]}" > "$work/bundle/store.export"
-members=(store-roots.tsv store.export)
-if [[ $KUN_SITE == ningfu-phase1 ]]; then
-  nix --extra-experimental-features "nix-command flakes" eval --impure --raw --expr '
-    let f = builtins.getFlake ("path:" + builtins.getEnv "KUN_ASSEMBLY_FLAKE");
-    in f.lib.ningfuInstallIdentity (builtins.getEnv "KUN_NODE")' > "$work/bundle/identity.tsv"
-  install -m644 "$KUN_FIELD_INSTALLER" "$work/bundle/install.sh"
-  members+=(identity.tsv install.sh)
-fi
-tar --zstd -cf "$work/package.tar.zst" -C "$work/bundle" "${members[@]}"
+tar --zstd -cf "$work/package.tar.zst" -C "$work/bundle" "${metadata[@]}" store.export
 ln -T -- "$work/package.tar.zst" "$out"
 printf '%s\n' "$out"

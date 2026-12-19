@@ -51,35 +51,54 @@
             (import (runtime + "/modules/witnessed-activation.nix") { inherit inventory nodeName reactor; })
           ];
         };
-      lib.ningfuInstallIdentity = name:
+      lib.bundleRoots = { site, runtime }:
         let
           inventory = builtins.fromJSON (builtins.readFile ./ningfu-inventory.json);
-          node = inventory.nodes.${name};
-          ip = nic: builtins.head (lib.splitString "/" nic.address);
-        in lib.concatStringsSep "\t" [
-          inventory.site name node.disks.system.byId
-          (ip node.interfaces.management) (ip node.interfaces.business)
-        ] + "\n";
-      lib.bundleRoots = { site, nodeName, runtime }:
-        let
-          inventory = builtins.fromJSON (builtins.readFile ./ningfu-inventory.json);
-          node = if site == "test-small-1" && nodeName == "standalone" then
-            import ./small1.nix { inherit nixpkgs disko dotfiles pkgs runtime; payload = self.lib.payload runtime; }
-          else if site == inventory.site then
-            (self.lib.ningfuCandidate { inherit inventory nodeName runtime; }).config
-          else throw "Unknown site or node: ${site}/${nodeName}";
-        in pkgs.linkFarm "kun-${site}-${nodeName}-roots" [
-          { name = "system"; path = node.system.build.toplevel; }
-          { name = "disko"; path = node.system.build.diskoScript; }
-          { name = "installer"; path = if site == "test-small-1" then installer else fieldInstaller; }
-        ];
+          synthetic = site == "test-small-1";
+          nodes =
+            if synthetic then {
+              standalone = {
+                config = import ./small1.nix { inherit nixpkgs disko dotfiles pkgs runtime; payload = self.lib.payload runtime; };
+              };
+            } else if site == inventory.site then
+              lib.mapAttrs (nodeName: node: {
+                config = (self.lib.ningfuCandidate { inherit inventory nodeName runtime; }).config;
+                identity = pkgs.writeText "kun-${nodeName}-identity.tsv" (
+                  lib.concatStringsSep "\t" [
+                    (builtins.head (lib.splitString "/" node.interfaces.business.address))
+                    node.disks.system.byId
+                  ] + "\n"
+                );
+              }) inventory.nodes
+            else throw "Unknown site: ${site}";
+        in pkgs.linkFarm "kun-${site}-roots" (
+          lib.concatLists (lib.mapAttrsToList (name: node: [
+            { name = "${name}/system"; path = node.config.system.build.toplevel; }
+            { name = "${name}/disko"; path = node.config.system.build.diskoScript; }
+          ] ++ lib.optional (!synthetic) {
+            name = "${name}/identity.tsv"; path = node.identity;
+          }) nodes) ++ [
+            { name = "installer"; path = if synthetic then installer else fieldInstaller; }
+          ] ++ lib.optionals (!synthetic) [
+            { name = "install.sh"; path = ./install.sh; }
+            {
+              name = "site.tsv";
+              path = pkgs.writeText "kun-site.tsv" (
+                lib.concatStringsSep "\t" [
+                  inventory.site
+                  (inventory.displayName or inventory.site)
+                  (toString (inventory.deliveryRevision or 1))
+                ] + "\n"
+              );
+            }
+          ]
+        );
       lib.reactorForTest = runtime: import (runtime + "/modules/reactor.nix") { inherit pkgs reactor-src; };
       packages.${system}.default = pkgs.writeShellApplication {
         name = "kun-assemble";
         runtimeInputs = with pkgs; [ coreutils curl gnutar zstd ];
         text = ''
           export KUN_ASSEMBLY_FLAKE=${self}
-          export KUN_FIELD_INSTALLER=${./install.sh}
           ${builtins.readFile ./assemble.sh}
         '';
       };

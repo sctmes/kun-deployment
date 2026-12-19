@@ -1,10 +1,10 @@
 name: Pages
 on:
   pull_request:
-    paths: ['web/**', '.github/workflows/pages.yml']
+    paths: ['web/**', 'assembly/ningfu-inventory.json', '.github/workflows/pages.yml']
   push:
     branches: [main]
-    paths: ['web/**', '.github/workflows/pages.yml']
+    paths: ['web/**', 'assembly/ningfu-inventory.json', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
@@ -28,6 +28,12 @@ jobs:
           RUSTUP_TOOLCHAIN=1.98.1 trunk build --release --locked
           grep -q '/kun-deployment/.*\.js' dist/index.html
           grep -q '/kun-deployment/.*\.wasm' dist/index.html
+      - name: Ensure the advertised installer is public
+        if: github.ref == 'refs/heads/main'
+        run: |
+          tag=$(cat web/installer-release.txt)
+          curl --disable --fail --silent --show-error --location --output /dev/null \
+            --max-time 60 "https://github.com/sctmes/kun-deployment/releases/download/${tag}/kun-runtime-x86_64-linux.tar.zst"
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main'
         with:

@@ -1,47 +1,94 @@
 use wasm_bindgen::JsCast;
 use leptos::prelude::*;
 
+use serde::Deserialize;
+use std::{collections::BTreeMap, net::Ipv4Addr, sync::LazyLock};
+
+const REPO: &str = "sctmes/kun-deployment";
+const INSTALLER_RELEASE: &str = include_str!("../installer-release.txt");
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct Site {
-    id: &'static str,
-    name: &'static str,
-    ready_url: &'static str,
-    business_prefix: &'static str,
-    nodes: &'static [(&'static str, &'static str)],
+    site: String,
+    display_name: String,
+    delivery_revision: u32,
+    vip: String,
+    nodes: BTreeMap<String, Node>,
 }
 
-const SITES: &[Site] = &[Site {
-    id: "ningfu-phase1",
-    name: "宁福一期",
-    ready_url: "http://192.168.126.236:10584/health/ready",
-    business_prefix: "业务网：子网掩码 255.255.255.0（前缀长度 24）。填现场分配给这台笔记本的业务网地址。",
-    nodes: &[
-        ("server-01", "server-01（数据节点）"),
-        ("server-02", "server-02（数据节点）"),
-        ("manager", "manager（见证节点）"),
-    ],
-}];
+#[derive(Deserialize)]
+struct Node {
+    role: String,
+    interfaces: Interfaces,
+}
 
-// Set only when the pinned assembler supports this catalog and its asset is public.
-const RELEASE: Option<(&str, &str)> = Some(("f8575fbcbc2766ea970b895db5fd52fa71e2edc6", "runtime-3.0.0-rc.1"));
+#[derive(Deserialize)]
+struct Interfaces {
+    business: Interface,
+    management: Option<Interface>,
+}
 
-fn command(release: Option<(&str, &str)>, site: &str, node: &str) -> Option<String> {
-    let (rev, tag) = release?;
-    if !SITES
-        .iter()
-        .any(|s| s.id == site && s.nodes.iter().any(|(id, _)| *id == node))
-    {
-        return None;
+#[derive(Deserialize)]
+struct Interface {
+    name: String,
+    address: String,
+}
+
+static SITES: LazyLock<[Site; 1]> = LazyLock::new(|| {
+    [serde_json::from_str(include_str!("../../assembly/ningfu-inventory.json"))
+        .expect("invalid public site inventory")]
+});
+
+fn location(id: &str) -> Option<&'static Site> {
+    SITES.iter().find(|s| s.site == id)
+}
+
+impl Site {
+    fn archive(&self) -> String {
+        format!("kun-{}-r{}.tar.zst", self.site, self.delivery_revision)
     }
-    Some(format!(
-        r#"nix --extra-experimental-features 'nix-command flakes' run --no-write-lock-file \
-  'github:sctmes/kun-deployment/{rev}?dir=assembly' -- \
-  {site} {node} \
-  'https://github.com/sctmes/kun-deployment/releases/download/{tag}/kun-runtime-x86_64-linux.tar.zst' \
-  "$PWD/{site}-{node}-offline-v2.tar.zst""#
-    ))
+
+    fn ready_url(&self) -> String {
+        let (ip, _) = self.vip.split_once('/').expect("VIP without a prefix");
+        format!("http://{ip}:10584/health/ready")
+    }
 }
 
+impl Interface {
+    fn subnet(&self) -> (Ipv4Addr, u32) {
+        let (_, prefix) = self.address.split_once('/').expect("address without a prefix");
+        let width: u32 = prefix.parse().expect("invalid IPv4 prefix");
+        assert!(width <= 32);
+        (Ipv4Addr::from(u32::MAX.checked_shl(32 - width).unwrap_or(0)), width)
+    }
 
+    fn network(&self) -> String {
+        let (address, _) = self.address.split_once('/').expect("address without a prefix");
+        let (mask, width) = self.subnet();
+        let ip: Ipv4Addr = address.parse().expect("invalid IPv4 address");
+        format!("{}/{}", Ipv4Addr::from(u32::from(ip) & u32::from(mask)), width)
+    }
+}
+
+fn installer_ref() -> String {
+    let tag = INSTALLER_RELEASE.trim();
+    assert!(!tag.is_empty() && tag.bytes().all(|b| b.is_ascii_alphanumeric() || b"-._".contains(&b)));
+    format!("https://github.com/{REPO}/releases/tag/{tag}")
+}
+
+fn command(site: &Site) -> String {
+    let tag = INSTALLER_RELEASE.trim();
+    let id = &site.site;
+    let archive = site.archive();
+    format!(
+        r#"nix --extra-experimental-features 'nix-command flakes' run --no-write-lock-file \
+  'github:{REPO}/{tag}?dir=assembly' -- \
+  {id} \
+  'https://github.com/{REPO}/releases/download/{tag}/kun-runtime-x86_64-linux.tar.zst' \
+  "$PWD/{archive}""#
+    )
+}
 #[component]
 fn Snippet(id: &'static str, title: &'static str, value: String) -> impl IntoView {
     view! {
@@ -49,15 +96,6 @@ fn Snippet(id: &'static str, title: &'static str, value: String) -> impl IntoVie
             <div><strong>{title}</strong><button type="button" data-copy=id>"复制"</button></div>
             <pre><code id=id>{value}</code></pre>
         </div>
-    }
-}
-
-fn install_network(node: &str) -> Option<(&'static str, &'static str, &'static str)> {
-    match node {
-        "server-01" => Some(("enp59s0f0np0", "192.168.126.238/24", "192.168.126.238")),
-        "server-02" => Some(("enp59s0f0np0", "192.168.126.239/24", "192.168.126.239")),
-        "manager" => Some(("enp2s0", "192.168.126.237/24", "192.168.126.237")),
-        _ => None,
     }
 }
 
@@ -70,7 +108,7 @@ fn App() -> impl IntoView {
     view! {
         <div class="machine-picker">
             <h3>"选择要装的机器"</h3>
-            {move || (node.get() == "manager").then(|| view! {
+            {move || (location(&site.get()).and_then(|s| s.nodes.get(&node.get())).is_some_and(|n| n.role == "witness")).then(|| view! {
                 <p class="picker-help"><a class="dashed" href="#witness">"不知道什么是见证节点？"</a></p>
             })}
             <div class="fields">
@@ -79,7 +117,7 @@ fn App() -> impl IntoView {
                         set_site.set(event_target_value(&ev)); set_node.set(String::new()); set_new_site.set(false);
                     }>
                         <option value="">"请选择"</option>
-                        {SITES.iter().map(|s| view! { <option value=s.id>{s.name}</option> }).collect_view()}
+                        {SITES.iter().map(|s| view! { <option value=s.site.as_str()>{s.display_name.as_str()}</option> }).collect_view()}
                     </select>
                 </label>
                 <label for="node">"机器"
@@ -87,15 +125,18 @@ fn App() -> impl IntoView {
                         prop:value=move || node.get()
                         on:change=move |ev| set_node.set(event_target_value(&ev))>
                         <option value="">"请选择"</option>
-                        {move || SITES.iter().find(|s| s.id == site.get()).into_iter()
+                        {move || location(&site.get()).into_iter()
                             .flat_map(|s| s.nodes.iter())
-                            .map(|&(id, label)| view! { <option value=id>{label}</option> }).collect_view()}
+                            .map(|(id, node)| {
+                                let role = if node.role == "witness" { "见证节点" } else { "数据节点" };
+                                view! { <option value=id.as_str()>{format!("{id}（{role}）")}</option> }
+                            }).collect_view()}
                     </select>
                 </label>
             </div>
             <div class="mode-choice">
                 <input type="checkbox" id="new-site" aria-labelledby="new-site-label"
-                    disabled=move || node.get().is_empty()
+                    disabled=move || site.get().is_empty()
                     prop:checked=move || new_site.get()
                     on:change=move |ev| set_new_site.set(event_target_checked(&ev))/>
                 <a class="dashed mode-help" href="#first-start-help">
@@ -104,25 +145,35 @@ fn App() -> impl IntoView {
             </div>
         </div>
         <div class="tool-pane" data-for="bundle">
-            {move || if let Some(cmd) = command(RELEASE, &site.get(), &node.get()) {
+            {move || if let Some(site_config) = location(&site.get()) {
                 view! {
                     <Snippet id="create-dir" title="① Ubuntu · 建立制包目录" value={"mkdir -p ~/kun-install && cd ~/kun-install".to_owned()}/>
-                    <Snippet id="assemble" title="② Ubuntu · 生成安装包" value=cmd/>
-                    <button type="button" id="save-offline">"保存离线装机单"</button>
+                    <Snippet id="assemble" title="② Ubuntu · 生成安装包" value=command(site_config)/>
+                    <p>"安装包："<code id="site-archive">{site_config.archive()}</code></p>
+                    <button type="button" id="save-offline" disabled=move || node.get().is_empty()>"保存所选机器的离线装机单"</button>
                 }.into_any()
             } else { empty().into_any() }}
         </div>
         <div class="tool-pane" data-for="install">
-            {move || if let Some((nic, prefix, ip)) = install_network(&node.get()) {
+            {move || if let Some((site_config, selected)) = location(&site.get())
+                .and_then(|s| s.nodes.get(&node.get()).map(|n| (s, n))) {
                 let node = node.get();
-                let archive = format!("{}-{node}-offline-v2.tar.zst", site.get());
+                let archive = site_config.archive();
+                let nic = &selected.interfaces.business.name;
+                let prefix = &selected.interfaces.business.address;
+                let (mask, width) = selected.interfaces.business.subnet();
+                let business_network = selected.interfaces.business.network();
+                let management = selected.interfaces.management.as_ref().map(|nic| {
+                    format!("管理网（{}）只用于装机后的远程维护。", nic.network())
+                }).unwrap_or_default();
                 let network = format!("nmcli device status\nsudo nmcli con add type ethernet ifname {nic} con-name kun-install ipv4.method manual ipv4.addresses {prefix}\nsudo nmcli con up kun-install\nip -br addr show {nic}");
                 let mode = if new_site.get() { " --new-site" } else { "" };
                 let install = format!(r#"cd ~/kun-install &&
 tar --zstd -xOf {archive} install.sh > install.sh &&
-bash install.sh {archive} {ip} {node}{mode}"#);
+bash install.sh {archive} {node}{mode}"#);
                 view! {
-                    <p id="laptop-network"><strong>"笔记本网络"</strong><br/>"宁福一期 · 业务网：子网掩码 255.255.255.0（前缀长度 24）。填现场分配给笔记本的业务网地址，不填服务器地址或业务入口地址。"</p>
+                    <p class="callout" id="install-network"><strong>{format!("{}：装机和验收接业务网（{}）。", site_config.display_name, business_network)}</strong>{" "}{management}</p>
+                    <p id="laptop-network"><strong>"笔记本网络"</strong><br/>{format!("子网掩码 {mask}（前缀长度 {width}）。填现场分配给笔记本的业务网地址，不填服务器地址或业务入口地址。")}</p>
                     <Snippet id="server-ip" title="① 服务器屏幕 · 设置固定 IP" value=network/>
                     <Snippet id="live-password" title="② 服务器屏幕 · 设置临时密码" value={"passwd".to_owned()}/>
                     <Snippet id="install-node" title="③ Ubuntu · 开始安装" value=install/>
@@ -130,13 +181,13 @@ bash install.sh {archive} {ip} {node}{mode}"#);
             } else { empty().into_any() }}
         </div>
         <div class="tool-pane" data-for="check">
-            {move || if let Some(location) = SITES.iter().find(|s| s.id == site.get() && !node.get().is_empty()) {
-                let site_name = location.name;
-                let url = location.ready_url;
+            {move || if let Some(location) = location(&site.get()) {
+                let site_name = location.display_name.as_str();
+                let url = location.ready_url();
                 view! {
                     <h3>"检查 KUN 是否就绪"</h3>
-                    <p id="business-network"><strong>{site_name}</strong><br/>{location.business_prefix}</p>
-                    <p><a id="ready-link" class="dashed" href=url>"打开 KUN 就绪检查 ↗"</a></p>
+                    <p id="business-network"><strong>{site_name}</strong>" · 沿用装机时的业务网连接。"</p>
+                    <p><a id="ready-link" class="dashed" href=url.clone()>"打开 KUN 就绪检查 ↗"</a></p>
                     <Snippet id="ready-url" title="浏览器地址" value=url.to_owned()/>
                 }.into_any()
             } else { empty().into_any() }}
@@ -145,20 +196,35 @@ bash install.sh {archive} {ip} {node}{mode}"#);
 }
 
 fn main() {
-    let target = web_sys::window().unwrap().document().unwrap().get_element_by_id("selector").unwrap();
+    let document = web_sys::window().unwrap().document().unwrap();
+    let release = document.get_element_by_id("installer-release").unwrap();
+    release.set_attribute("href", &installer_ref()).unwrap();
+    let target = document.get_element_by_id("selector").unwrap();
     leptos::mount::mount_to(target.unchecked_into(), App).forget();
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
     #[test]
-    fn requires_a_release_and_catalog_match() {
-        assert!(command(None, "ningfu-phase1", "server-01").is_none());
-        assert!(command(Some(("rev", "tag")), "ningfu-phase1", "other").is_none());
-        let cmd = command(Some(("rev", "tag")), "ningfu-phase1", "server-01").unwrap();
-        assert!(cmd.contains("'github:sctmes/kun-deployment/rev?dir=assembly'"));
-        assert!(cmd.contains("/releases/download/tag/"));
-        assert!(cmd.contains("\"$PWD/ningfu-phase1-server-01-offline-v2.tar.zst\""));
+    fn installer_and_asset_use_the_same_release() {
+        let site = location("ningfu-phase1").unwrap();
+        let tag = INSTALLER_RELEASE.trim();
+        assert!(installer_ref().ends_with(&format!("/tag/{tag}")));
+        let cmd = command(site);
+        assert!(cmd.contains(&format!("github:{REPO}/{tag}?dir=assembly")));
+        assert!(cmd.contains(&format!("/releases/download/{tag}/")));
+        assert!(cmd.contains(&format!("\"$PWD/{}\"", site.archive())));
+    }
+
+    #[test]
+    fn site_supplies_node_commands_and_network_values() {
+        let site = location("ningfu-phase1").unwrap();
+        assert_eq!(site.nodes.len(), 3);
+        let witness = &site.nodes["manager"];
+        assert_eq!(witness.role, "witness");
+        assert_eq!(witness.interfaces.business.network(), "192.168.126.0/24");
+        assert_eq!(site.ready_url(), "http://192.168.126.236:10584/health/ready");
     }
 }

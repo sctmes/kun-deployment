@@ -1,6 +1,8 @@
 {
   "schema": 1,
   "site": "ningfu-phase1",
+  "displayName": "宁福一期",
+  "deliveryRevision": 1,
   "topology": "small-2-witnessed",
   "initialVipNode": "server-01",
   "vip": "192.168.126.236/32",

@@ -686,6 +686,8 @@ name = "kun-deployment-web"
 version = "0.1.0"
 dependencies = [
  "leptos",
+ "serde",
+ "serde_json",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",

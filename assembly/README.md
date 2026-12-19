@@ -7,7 +7,7 @@
 ```sh
 nix --extra-experimental-features 'nix-command flakes' run \
   --no-write-lock-file path:./assembly \
-  -- test-small-1 standalone /absolute/path/runtime.tar.zst "$PWD/site.tar.zst"
+  -- test-small-1 /absolute/path/runtime.tar.zst "$PWD/site.tar.zst"
 ```
 
 运行包可用本地文件或锁定的 HTTPS Release 下载地址。它包含 KUN 二进制、OST、初始化 SQL 与 KUN 导出的通用运行模块；本仓库按锁定提交导入裸机底座并提供现场参数。运行包须与组装版本配套；已发布版本使用各自固定的组装提交。
@@ -16,16 +16,16 @@ nix --extra-experimental-features 'nix-command flakes' run \
 
 ## 宁福一期现场包
 
-从[离线装机页](https://sctmes.github.io/kun-deployment/)选择现场和节点，每节点各制一包并保存装机单。制包在能联网的 x86-64 Linux 或 WSL2 上运行；不需要 GitHub 账号、KUN 源码或现场密码。到现场后，笔记本接入与服务器相同的业务网，使用装机单上的节点地址安装，不需要在线下载依赖。不要使用 VIP 当作装机地址；管理网仅用于装机后的维护。维护者在出发前私下提供现场维护密码，参见[密码交接](../docs/site-maintenance-credentials.md)。
+从[离线装机页](https://sctmes.github.io/kun-deployment/)选择现场，只制一份整站安装包。为每台要装的机器另存一张离线装机单，包可以重复使用。制包在能联网的 x86-64 Linux 或 WSL2 上运行；不需要 GitHub 账号、KUN 源码或现场密码。到现场后，笔记本接入与服务器相同的业务网，使用装机单上的节点地址安装，不需要在线下载依赖。不要使用 VIP 当作装机地址；管理网仅用于装机后的维护。维护者在出发前私下提供现场维护密码，参见[密码交接](../docs/site-maintenance-credentials.md)。
 
 在标准 NixOS U 盘系统设好服务器静态 IP 和 `nixos` 临时密码，回到笔记本运行页面生成的命令：
 
 ```sh
-tar --zstd -xOf NODE.tar.zst install.sh > install.sh
-bash install.sh NODE.tar.zst LIVECD_IP NODE
+tar --zstd -xOf kun-ningfu-phase1-r1.tar.zst install.sh > install.sh
+bash install.sh kun-ningfu-phase1-r1.tar.zst server-01
 ```
 
-装机中依次输入 U 盘临时密码、确认节点与系统盘、输入并确认现场维护密码。两种服务器密码必须不同，不写进命令。不用准备 SSH 密钥或手动核对主机指纹。正式系统的维护账号是 `kun-maint`，仅从管理网登录，禁止 root 直接 SSH 登录。
+安装地址直接从包内清单取所选节点的业务 IP，不需要再填。装机中依次输入 U 盘临时密码、确认节点与系统盘、输入并确认现场维护密码。两种服务器密码必须不同，不写进命令。不用准备 SSH 密钥或手动核对主机指纹。正式系统的维护账号是 `kun-maint`，仅从管理网登录，禁止 root 直接 SSH 登录。
 
 ### 全新站点首次上线
 
