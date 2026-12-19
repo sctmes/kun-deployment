@@ -33,6 +33,12 @@
       };
       inherit (pkgs) lib;
     in {
+      # Keep the executable payload's store identity independent of deployment modules.
+      lib.payload = runtime: builtins.path {
+        path = runtime;
+        name = "kun-runtime-input";
+        filter = path: type: type != "directory" || builtins.baseNameOf path != "modules";
+      };
       lib.ningfuHardware = { inventory, nodeName }:
         import ./ningfu-hardware.nix { inherit nixpkgs disko dotfiles inventory nodeName; };
       # Staged only; not an operator install profile.
@@ -49,7 +55,7 @@
             (import (runtime + "/modules/first-start.nix") { inherit inventory nodeName; })
             (import (runtime + "/modules/witnessed-replication.nix") { inherit inventory nodeName; })
           ] ++ lib.optionals (inventory.nodes.${nodeName}.role == "data") [
-            (import (runtime + "/modules/witnessed-business.nix") { inherit runtime; })
+            (import (runtime + "/modules/witnessed-business.nix") { runtime = self.lib.payload runtime; })
             (import (runtime + "/modules/witnessed-activation.nix") { inherit inventory nodeName reactor; })
           ];
         };
@@ -66,7 +72,7 @@
         let
           inventory = builtins.fromJSON (builtins.readFile ./ningfu-inventory.json);
           node = if site == "test-small-1" && nodeName == "standalone" then
-            import ./small1.nix { inherit nixpkgs disko dotfiles pkgs runtime; }
+            import ./small1.nix { inherit nixpkgs disko dotfiles pkgs runtime; payload = self.lib.payload runtime; }
           else if site == inventory.site then
             (self.lib.ningfuCandidate { inherit inventory nodeName runtime; }).config
           else throw "Unknown site or node: ${site}/${nodeName}";

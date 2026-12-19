@@ -1,9 +1,9 @@
 # Synthetic only; do not use this disk or address configuration on site.
-{ nixpkgs, disko, dotfiles, pkgs, runtime }:
+{ nixpkgs, disko, dotfiles, pkgs, runtime, payload }:
 (nixpkgs.lib.nixosSystem {
   system = "x86_64-linux";
   modules = [
-    (import (runtime + "/modules/small1.nix") { inherit runtime; bindAddress = "192.0.2.10:10584"; })
+    (import (runtime + "/modules/small1.nix") { runtime = payload; bindAddress = "192.0.2.10:10584"; })
     disko.nixosModules.disko
     (import (dotfiles + "/modules/kun/hardware.nix") { disk = "/dev/disk/by-id/virtio-kun-small1"; })
     {
