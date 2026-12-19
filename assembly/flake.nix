@@ -2,6 +2,10 @@
   description = "Source-free KUN site assembly";
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/567a49d1913ce81ac6e9582e3553dd90a955875f";
+    dotfiles = {
+      url = "github:sctmes/dotfiles/54560addbd218510f5d7f199900b3c5b021c987f";
+      flake = false;
+    };
     reactor-src = {
       url = "github:LINBIT/drbd-reactor/21f8d5705a037e6c160fcc07c6fcad81bc0b06f1";
       flake = false;
@@ -16,20 +20,13 @@
       inputs.disko.follows = "disko";
     };
   };
-  outputs = { self, nixpkgs, disko, nixos-anywhere, reactor-src }:
+  outputs = { self, nixpkgs, disko, nixos-anywhere, reactor-src, dotfiles }:
     let
       system = "x86_64-linux";
       pkgs = import nixpkgs { inherit system; };
       installer = nixos-anywhere.packages.${system}.nixos-anywhere.overrideAttrs (old: {
         patches = (old.patches or [ ]) ++ [ ./strict-host-key.patch ];
       });
-      reactor = pkgs.rustPlatform.buildRustPackage {
-        pname = "drbd-reactor";
-        version = "1.12.0";
-        src = reactor-src.outPath;
-        cargoLock.lockFile = reactor-src + "/Cargo.lock";
-        strictDeps = true;
-      };
       fieldInstaller = pkgs.symlinkJoin {
         name = "kun-field-installer";
         paths = [ installer pkgs.sshpass pkgs.mkpasswd ];
@@ -37,23 +34,23 @@
       inherit (pkgs) lib;
     in {
       lib.ningfuHardware = { inventory, nodeName }:
-        import ./ningfu-hardware.nix { inherit nixpkgs disko inventory nodeName; };
+        import ./ningfu-hardware.nix { inherit nixpkgs disko dotfiles inventory nodeName; };
       # Staged only; not an operator install profile.
-      lib.ningfuReplication = { inventory, nodeName }:
+      lib.ningfuReplication = { inventory, nodeName, runtime }:
         import ./ningfu-hardware.nix {
-          inherit nixpkgs disko inventory nodeName;
-          additionalModules = [ (import ./witnessed-replication.nix { inherit inventory nodeName; }) ];
+          inherit nixpkgs disko dotfiles inventory nodeName;
+          additionalModules = [ (import (runtime + "/modules/witnessed-replication.nix") { inherit inventory nodeName; }) ];
         };
       lib.ningfuCandidate = { inventory, nodeName, runtime }:
-        import ./ningfu-hardware.nix {
-          inherit nixpkgs disko inventory nodeName;
+        let reactor = self.lib.reactorForTest runtime; in import ./ningfu-hardware.nix {
+          inherit nixpkgs disko dotfiles inventory nodeName;
           additionalModules = [
             (import ./maintenance-login.nix { management = inventory.nodes.${nodeName}.interfaces.management; })
-            (import ./first-start.nix { inherit inventory nodeName; })
-            (import ./witnessed-replication.nix { inherit inventory nodeName; })
+            (import (runtime + "/modules/first-start.nix") { inherit inventory nodeName; })
+            (import (runtime + "/modules/witnessed-replication.nix") { inherit inventory nodeName; })
           ] ++ lib.optionals (inventory.nodes.${nodeName}.role == "data") [
-            (import ./witnessed-business.nix { inherit runtime; })
-            (import ./witnessed-activation.nix { inherit inventory nodeName reactor; })
+            (import (runtime + "/modules/witnessed-business.nix") { inherit runtime; })
+            (import (runtime + "/modules/witnessed-activation.nix") { inherit inventory nodeName reactor; })
           ];
         };
       lib.ningfuInstallIdentity = name:
@@ -69,7 +66,7 @@
         let
           inventory = builtins.fromJSON (builtins.readFile ./ningfu-inventory.json);
           node = if site == "test-small-1" && nodeName == "standalone" then
-            import ./small1.nix { inherit nixpkgs disko pkgs runtime; }
+            import ./small1.nix { inherit nixpkgs disko dotfiles pkgs runtime; }
           else if site == inventory.site then
             (self.lib.ningfuCandidate { inherit inventory nodeName runtime; }).config
           else throw "Unknown site or node: ${site}/${nodeName}";
@@ -78,7 +75,7 @@
           { name = "disko"; path = node.system.build.diskoScript; }
           { name = "installer"; path = if site == "test-small-1" then installer else fieldInstaller; }
         ];
-      lib.reactorForTest = reactor;
+      lib.reactorForTest = runtime: import (runtime + "/modules/reactor.nix") { inherit pkgs reactor-src; };
       packages.${system}.default = pkgs.writeShellApplication {
         name = "kun-assemble";
         runtimeInputs = with pkgs; [ coreutils curl gnutar zstd ];

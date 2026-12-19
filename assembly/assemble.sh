@@ -31,8 +31,13 @@ if [[ "$src" == https://* ]]; then
   src=$work/runtime.tar.zst
 fi
 mkdir "$work/runtime" "$work/bundle"
-# Only the three fixed runtime members are copied, never arbitrary archive paths.
-for name in kun order_statistics.surli extension.surql; do
+# Only fixed runtime and module members are copied, never arbitrary archive paths.
+mkdir "$work/runtime/modules"
+for name in kun order_statistics.surli extension.surql \
+  modules/kun-runtime.nix modules/witnessed-business.nix modules/witnessed-activation.nix \
+  modules/witnessed-replication.nix modules/witness-resource.nix modules/first-start.nix \
+  modules/first-start-auto.sh modules/first-start-state.sh modules/reactor.nix \
+  modules/small1.nix; do
   tar --zstd -xOf "$src" "$name" > "$work/runtime/$name"
   if [[ ! -s "$work/runtime/$name" ]]; then
     echo "Missing or empty runtime file: $name" >&2

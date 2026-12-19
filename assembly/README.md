@@ -11,10 +11,19 @@ nix --extra-experimental-features 'nix-command flakes' run \
 ```
 
 A pinned public HTTPS release asset URL can replace the local archive path.
-The archive has three top-level files: `kun`, `order_statistics.surli`,
+Use the matching runtime release. The archive contains `kun`, `order_statistics.surli`,
 and `extension.surql`. Build these from the same KUN release on an authorized
 build host; the assembly host does not need the KUN checkout. The OST's
 runtime registration metadata is separate from the site package policy.
+
+The release also carries a fixed modules/ directory exported by the KUN build.
+This repository imports those modules rather than maintaining a copy. It pins
+the public dotfiles hardware base and supplies the site inputs. Older rc.1
+archives predate this interface and continue to use the older assembler pin.
+
+The archive also carries a fixed modules/ directory exported by the KUN build.
+The composer imports those modules and pins the public dotfiles hardware base.
+Archives predating this interface continue to use their original assembler pin.
 
 The command needs working Nix and write permission on the output directory.
 It does not start SSH, install packages into the host profile, ask for

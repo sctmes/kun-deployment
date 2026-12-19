@@ -1,5 +1,5 @@
 # Installation baseline only: no KUN, DRBD, SSH credentials, or VIP.
-{ nixpkgs, disko, inventory, nodeName, additionalModules ? [ ] }:
+{ nixpkgs, disko, dotfiles, inventory, nodeName, additionalModules ? [ ] }:
 let
   lib = nixpkgs.lib;
   node = inventory.nodes.${nodeName} or (throw "Unknown Ningfu node: ${nodeName}");
@@ -18,13 +18,10 @@ in
 assert lib.hasPrefix "/dev/disk/by-id/" disk;
 nixpkgs.lib.nixosSystem {
   system = "x86_64-linux";
-  specialArgs.inventory.disk.stablePath = disk;
   modules = [
     disko.nixosModules.disko
-    ./disko.nix
+    (import (dotfiles + "/modules/kun/hardware.nix") { inherit disk; })
     {
-      boot.loader.systemd-boot.enable = true;
-      boot.loader.efi.canTouchEfiVariables = true;
       boot.initrd.availableKernelModules = [ "megaraid_sas" "ahci" "nvme" "virtio_blk" "virtio_pci" ];
       networking.hostName = nodeName;
       networking.useDHCP = false;

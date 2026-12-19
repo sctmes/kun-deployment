@@ -21,6 +21,23 @@
         "type": "github"
       }
     },
+    "dotfiles": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797666077,
+        "narHash": "sha256-VLYXpjMBY4NEUV/nMrYKYBE6npjEJilDJO4qRIEwePM=",
+        "owner": "sctmes",
+        "repo": "dotfiles",
+        "rev": "54560addbd218510f5d7f199900b3c5b021c987f",
+        "type": "github"
+      },
+      "original": {
+        "owner": "sctmes",
+        "repo": "dotfiles",
+        "rev": "54560addbd218510f5d7f199900b3c5b021c987f",
+        "type": "github"
+      }
+    },
     "flake-parts": {
       "inputs": {
         "nixpkgs-lib": [
@@ -169,6 +186,7 @@
     "root": {
       "inputs": {
         "disko": "disko",
+        "dotfiles": "dotfiles",
         "nixos-anywhere": "nixos-anywhere",
         "nixpkgs": "nixpkgs",
         "reactor-src": "reactor-src"
