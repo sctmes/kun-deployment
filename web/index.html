@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#000000">
+  <meta name="description" content="在 Windows 工作笔记本上准备 KUN 安装包，再到现场离线装机。">
+  <title>KUN · 离线装机</title>
+  <link rel="icon" type="image/svg+xml" href="https://kun-demo.bigdick.live/favicon.svg?v=2" sizes="any">
+  <link data-trunk rel="rust" data-bin="kun-deployment-web">
+  <link data-trunk rel="css" href="style.css">
+  <link data-trunk rel="copy-file" href="guide-v4.js">
+  <link data-trunk rel="copy-dir" href="brand">
+</head>
+<body>
+<a class="skip" href="#content">跳到操作指南</a>
+<header class="top">
+  <a class="brand" href="https://kun.bigdick.live/">Kun<span>装机</span></a>
+  <nav aria-label="装机步骤">
+    <a href="#prepare" aria-current="step">准备</a><a href="#bundle">制包</a><a href="#install">安装</a><a href="#check">验收</a><a href="#help">帮助</a>
+  </nav>
+</header>
+<main class="shell" id="content">
+  <div class="intro">
+    <p class="eyebrow">KUN / 现场部署</p>
+    <h1>离线装机</h1>
+    <p>在办公室用 Windows 笔记本做好安装包，到现场用同一台笔记本装机。服务器不用上网，你也不用注册 GitHub。</p>
+  </div>
+  <div class="workspace">
+    <div class="chapters">
+      <section class="chapter" id="prepare" data-step="prepare">
+        <p class="eyebrow">01 / 出发前 · 第一次做</p><h2>准备 Windows 笔记本</h2>
+        <p class="muted">已装好 WSL2、Nix 和基础工具？<a class="dashed" href="#live-usb">跳到制作启动 U 盘 →</a> 两样都准备好了就<a class="dashed" href="#bundle">直接去制包</a>。</p>
+        <ol>
+          <li>让笔记本联网。在 Windows 开始菜单搜索 <strong>PowerShell</strong>，右键选「以管理员身份运行」，复制操作台第一条命令，粘贴并按回车。若提示重启，重启后从开始菜单打开 <strong>Ubuntu 24.04 LTS</strong>。</li>
+          <li>第一次打开 Ubuntu 时，按提示给自己建一个用户名和密码。输入密码时屏幕不显示字符，这是正常的。以后 Ubuntu 里的 <code>sudo</code> 要用这个密码。</li>
+          <li>在 <strong>Ubuntu 窗口</strong>依次运行操作台里的 Ubuntu 命令。第一条装基础工具，第二条装 Nix。看到安装结束后关闭 Ubuntu，再从开始菜单打开一次。运行检查命令，看到 Nix 版本号就可以继续。</li>
+        </ol>
+        <p class="muted">这一步只做一次。安装 WSL 需要 Windows 管理员权限。</p>
+        <div class="help-item" id="live-usb">
+          <h3>制作 NixOS 启动 U 盘（LiveCD）</h3>
+          <p>已有做好的 NixOS 启动 U 盘？<a class="dashed" href="#bundle">跳到制包 →</a></p>
+          <p>在有网的地方用 <strong>Windows</strong> 制作，不用打开 Ubuntu。这个 U 盘只负责启动服务器；KUN 的 <code>.tar.zst</code> 安装包仍留在笔记本上。</p>
+          <ol>
+            <li>准备一个<strong>至少 8 GB、可以清空</strong>的 U 盘。先备份里面的文件，拔掉其他移动硬盘和 U 盘，免得选错。</li>
+            <li>打开 <a class="dashed" href="https://nixos.org/download/#nixos">NixOS 官方下载页 ↗</a>，在「Minimal ISO image」下点「Download (64-bit Intel/AMD)」。下载的是 <code>.iso</code> 文件，不选 ARM，也不用解压。</li>
+            <li>打开 <a class="dashed" href="https://rufus.ie/zh/">Rufus 中文下载页 ↗</a>，普通 Intel/AMD 笔记本选 Windows x64 便携版，下载后双击运行。Windows 若弹出管理员确认，点「是」。</li>
+            <li>插上 U 盘。在 Rufus 的「设备」里按名称和容量确认选中这只 U 盘，然后点「选择」打开刚下载的 <code>.iso</code>。点「开始」；如果弹出写入方式选择，选「以 DD 镜像模式写入」。看到清除数据提示时，再核对一次设备，然后确认。<strong>不要只把 ISO 文件拖进 U 盘。</strong></li>
+            <li>等进度完成、状态回到「准备就绪」，关闭 Rufus，从 Windows 安全弹出 U 盘。若 Windows 提示需要格式化，点「取消」，不要格式化。</li>
+          </ol>
+        </div>
+      </section>
+      <section class="chapter" id="bundle" data-step="bundle">
+        <p class="eyebrow">02 / 出发前 · 保持联网</p><h2>给整个现场制包</h2>
+        <p class="callout" id="maintenance-password"><strong>出发前先领现场维护密码。</strong> 联系维护者 <a class="dashed" href="https://x.com/ysun1993">X：@ysun1993</a>，告诉他你要去哪个现场。密码由维护者私下提供，别发在公开帖子，也别写进装机单。</p>
+        <ol>
+          <li>在操作台选择现场。一个现场只制一个安装包，里面包含该现场的所有机器。只有整个站点第一次上线、从未承载过业务时，才勾选「全新站点首次上线」，所有节点都用同一种安装方式。重装或换机不要勾选。</li>
+          <li>在 Ubuntu 窗口运行操作台的「建立制包目录」，再运行「生成安装包」。等命令结束并打印 <code>.tar.zst</code> 文件路径。文件留在这台笔记本，不用解压。</li>
+          <li>在操作台选一台要装的机器，点「保存所选机器的离线装机单」。其他要装的机器也各保存一张单，不用重新制包。把装机单和这一个安装包一起留在笔记本。带上 NixOS 安装 U 盘。现场没有外网，打开装机单就能继续。</li>
+        </ol>
+      </section>
+      <section class="chapter" id="install" data-step="install">
+        <p class="eyebrow">03 / 到现场 · 服务器不联网</p><h2>启动安装 U 盘并装机</h2>
+        <p class="callout"><strong>装机和验收都接业务网。</strong> 笔记本填分给它的地址，服务器用对应装机单上的「设置固定 IP」。开始安装的命令已选好节点，不用再填服务器地址。</p>
+        <p class="warning"><strong>安装会清空指定系统盘。</strong> 只在约定的维护窗口执行；节点、固定地址或磁盘型号对不上就停。</p>
+        <ol>
+          <li>把 NixOS 启动 U 盘插到<strong>服务器</strong>，开机时按屏幕提示打开启动菜单（Boot Menu），选带 <code>UEFI:</code> 标记的 U 盘项。进入 NixOS 菜单后选默认启动项，等到看到 <code>nixos@</code> 开头的命令提示符。不用在服务器上另开安装程序。若屏幕明确提示 Secure Boot 拦截，按现场规定处理后再启动。笔记本和服务器用网线接入同一个现场网络。没有 DHCP：在 Windows 的「设置 → 网络和 Internet → 以太网 → IP 分配 → 编辑」选手动 IPv4，填分给<strong>笔记本</strong>的地址，子网掩码或前缀长度看操作台的「笔记本网络」。同网段安装不用填网关或 DNS。</li>
+          <li>在<strong>服务器屏幕</strong>上执行操作台中的「设置固定 IP」。最后一行要看到所选机器的地址；网卡显示没接线时先对照网口。</li>
+          <li>仍在<strong>服务器屏幕</strong>上，输入 <code>passwd</code> 并回车。看到 <code>New password</code> 时输入你本次临时设的密码；看到 <code>Retype new password</code> 时再输入一遍。两次都不显示字符。看到 <code>password updated successfully</code> 再往下走。这个密码只给当前 U 盘系统的 <code>nixos</code> 用户用，不是 Windows 或 Ubuntu 的密码，拔掉 U 盘后也不再有效。</li>
+          <li>回到<strong>笔记本的 Ubuntu</strong>，运行「开始安装」。提示 <code>[sudo]</code> 就输笔记本 Ubuntu 的密码；提示「服务器 U 盘系统的临时密码」就输刚才在服务器上设的密码。核对系统盘后，按提示输入节点名。若你选了首次上线，还要按提示输入「全新站点」确认。看到「站点登录密码」时，输入出发前向维护者领的现场维护密码，再输入一遍确认。不要把任何密码粘进命令。</li>
+        </ol>
+      </section>
+      <section class="chapter" id="check" data-step="check">
+        <p class="eyebrow">04 / 安装完成</p><h2>拔 U 盘，开机验收</h2>
+        <ol>
+          <li>看到「安装完成」后关机，拔掉 U 盘，再开机。屏幕应从系统盘启动。</li>
+          <li>全新站点：等这个现场的所有机器都从硬盘启动，开机顺序不限。空的数据盘会自动加入并开始同步；检测到旧分区或数据就会停下来，不会自动擦除。同步完成后自动上线；大容量数据盘首次同步可能要数小时。用<strong>笔记本的浏览器</strong>打开操作台中的「KUN 就绪检查」。验收沿用安装时的业务网连接，无需换网或改笔记本 IP。</li>
+        </ol>
+        <p>浏览器显示 <code>ready</code>，就说明 KUN 已就绪。再按现场安排试一次业务操作。不用逐台登录。旧站点的重装或换机不自动接管业务入口，由维护者继续处理。</p>
+      </section>
+      <section class="chapter" id="help" data-step="help">
+        <p class="eyebrow">遇到问题</p><h2>装机帮助</h2>
+        <div class="help-item" id="connection"><h3>连不上机器，或提示磁盘不匹配</h3><p>装机连不上，先查网线、Windows 固定 IP 和服务器屏幕上的 IP。就绪检查打不开，先确认所有机器已开机、笔记本能连到现场业务网；刚装好也可能还在同步。磁盘不匹配就停，不要换盘重试。回报机器名、卡住的步骤和第一条报错，不要发密码。</p></div>
+        <div class="help-item" id="witness"><h3>什么是见证节点？</h3><p>见证节点（manager）参与判断哪台数据服务器能继续工作，不存业务数据，也不对外提供 KUN 服务。给它装机时，选它自己的机器项即可。</p></div>
+        <div class="help-item" id="first-start-help" tabindex="-1"><h3>什么时候勾选「全新站点首次上线」？</h3><p><strong>勾选：</strong>只有整个站点从未上线，所有节点都从零安装，才勾选。开机后系统会等数据同步完成，再自动开放业务入口。发现数据盘有旧分区或数据时会停下，不会替你擦除。</p><p><strong>不勾选：</strong>已有站点的重装、换机，或不确定现场情况时，保持不勾选。安装器只装系统，不自动初始化数据盘，也不接管业务入口；后续恢复由维护者处理。</p></div>
+      </section>
+    </div>
+    <aside class="tools" id="tools" data-active="prepare" aria-label="当前步骤的工具">
+      <div class="tool-head"><span class="lamp" aria-hidden="true"></span> 操作台<button type="button" id="toggle-tools" aria-expanded="false" aria-controls="tool-body">展开命令</button></div>
+      <div id="tool-body">
+      <div class="tool-pane" data-for="prepare">
+        <h3>准备笔记本</h3>
+        <div class="snippet"><div><strong>① Windows · 管理员 PowerShell</strong><button data-copy="wsl" type="button">复制</button></div><pre><code id="wsl">wsl --install -d Ubuntu-24.04</code></pre></div>
+        <div class="snippet"><div><strong>② Ubuntu · 安装基础工具</strong><button data-copy="packages" type="button">复制</button></div><pre><code id="packages">sudo apt update &amp;&amp; sudo apt install -y curl xz-utils zstd openssh-client</code></pre></div>
+        <div class="snippet"><div><strong>③ Ubuntu · 安装 Nix</strong><button data-copy="nix" type="button">复制</button></div><pre><code id="nix">curl -fsSL https://nixos.org/nix/install -o /tmp/kun-nix-install.sh &amp;&amp; sh /tmp/kun-nix-install.sh --daemon --yes</code></pre></div>
+        <div class="snippet"><div><strong>④ Ubuntu · 重开窗口后检查</strong><button data-copy="verify" type="button">复制</button></div><pre><code id="verify">nix --version</code></pre></div>
+        <a class="quiet-link" href="https://learn.microsoft.com/zh-cn/windows/wsl/install">微软的 WSL 安装说明 ↗</a>
+      </div>
+      <div id="selector"><noscript>请启用 JavaScript，以生成对应机器的命令。</noscript></div>
+      <div class="tool-pane" data-for="help"><h3>先停在当前步骤</h3><p>保留屏幕上的第一条报错，不要猜测地址或磁盘。</p></div>
+      <p class="copy-state" id="copy-state" role="status"></p>
+      </div>
+    </aside>
+  </div>
+</main>
+<footer class="shell"><a href="https://kun.bigdick.live/">KUN 产品网站 ↗</a><a id="installer-release">装机工具版本说明 ↗</a><div class="credits"><a href="https://leptos.dev/"><img src="./brand/leptos.svg" width="18" height="18" alt="">Powered by Leptos</a><a href="https://github.com/Yazelix/eon"><img src="./brand/eon.png" width="18" height="18" alt="">Developed with eon</a></div></footer>
+<script type="module" src="./guide-v4.js"></script>
+</body>
+</html>

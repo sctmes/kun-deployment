@@ -1,0 +1,99 @@
+{
+  "schema": 1,
+  "site": "ningfu-phase1",
+  "displayName": "宁福一期",
+  "deliveryRevision": 1,
+  "topology": "small-2-witnessed",
+  "initialVipNode": "server-01",
+  "vip": "192.168.126.236/32",
+  "nodes": {
+    "server-01": {
+      "role": "data",
+      "interfaces": {
+        "management": {
+          "address": "10.29.106.170/26",
+          "name": "eno1",
+          "mac": "90:8d:6e:c3:89:fc",
+          "driver": "tg3",
+          "mtu": 1500
+        },
+        "business": {
+          "address": "192.168.126.238/24",
+          "name": "enp59s0f0np0",
+          "mac": "84:16:0c:e0:98:90",
+          "driver": "bnxt_en",
+          "mtu": 1500
+        }
+      },
+      "disks": {
+        "data": {
+          "byId": "/dev/disk/by-id/wwn-0x6f4ee0802b6877002b0e4823989a4ffa",
+          "capacity": "14.6 TiB",
+          "raid": "raid5"
+        },
+        "system": {
+          "byId": "/dev/disk/by-id/wwn-0x6f4ee0802b6877002b0e48056d0c9a70",
+          "capacity": "1.7 TiB",
+          "raid": "raid0"
+        }
+      }
+    },
+    "server-02": {
+      "role": "data",
+      "interfaces": {
+        "management": {
+          "address": "10.29.106.169/26",
+          "name": "eno1",
+          "mac": "90:8d:6e:c4:a6:8c",
+          "driver": "tg3",
+          "mtu": 1500
+        },
+        "business": {
+          "address": "192.168.126.239/24",
+          "name": "enp59s0f0np0",
+          "mac": "84:16:0c:e0:a1:70",
+          "driver": "bnxt_en",
+          "mtu": 1500
+        }
+      },
+      "disks": {
+        "data": {
+          "byId": "/dev/disk/by-id/wwn-0x6f4ee0802b6510002b0e2ab2e9ebe872",
+          "capacity": "14.6 TiB",
+          "raid": "raid5"
+        },
+        "system": {
+          "byId": "/dev/disk/by-id/wwn-0x6f4ee0802b6510002b0e2a91b8b2e63a",
+          "capacity": "1.7 TiB",
+          "raid": "raid0"
+        }
+      }
+    },
+    "manager": {
+      "role": "witness",
+      "interfaces": {
+        "management": {
+          "address": "10.29.106.182/26",
+          "name": "enp3s0",
+          "mac": "00:01:2e:95:1d:e5",
+          "driver": "r8169",
+          "mtu": 1500
+        },
+        "business": {
+          "address": "192.168.126.237/24",
+          "name": "enp2s0",
+          "mac": "00:01:2e:95:1d:e4",
+          "driver": "r8169",
+          "mtu": 1500
+        }
+      },
+      "disks": {
+        "system": {
+          "byId": "/dev/disk/by-id/wwn-0x55cd2e4151c45659",
+          "capacity": "447.1 GiB",
+          "raid": "none"
+        }
+      }
+    }
+  }
+}
