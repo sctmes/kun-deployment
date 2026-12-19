@@ -1,8 +1,6 @@
-# Source-free assembly experiment
+# 无源码制包与装机参考
 
-This entry point is separate from the legacy Small-1 packager. It has only
-public Nix inputs and builds a **synthetic Small-1** site, not a field bundle.
-Do not use the resulting disk configuration on real equipment.
+面向现场运维的操作步骤以[离线装机网站](https://sctmes.github.io/kun-deployment/)为准。本节的 `test-small-1` 示例只用于合成环境，宁福现场包见下节。
 
 On an x86_64 Linux Nix installation:
 
@@ -22,12 +20,11 @@ The command needs working Nix and write permission on the output directory.
 It does not start SSH, install packages into the host profile, ask for
 credentials, or write a target disk. It emits a closure export and a list
 of system, disk and installer roots; no site-level key or checksum is
-required. The output is published only once it is complete. This prototype
-does not define field installation, laptop/WSL2 acceptance or rollback.
+required. The output is published only once it is complete.
 
 ## 宁福一期现场包
 
-从[离线装机页](https://sctmes.github.io/kun-deployment/)选择现场和节点，每节点各制一包并保存装机单。制包在能联网的 x86-64 Linux 或 WSL2 上运行；不需要 GitHub 账号、KUN 源码或现场密码。到现场后通过同一管理网推送，不需要在线下载依赖。维护者在出发前私下提供现场维护密码，参见[密码交接](../docs/site-maintenance-credentials.md)。
+从[离线装机页](https://sctmes.github.io/kun-deployment/)选择现场和节点，每节点各制一包并保存装机单。制包在能联网的 x86-64 Linux 或 WSL2 上运行；不需要 GitHub 账号、KUN 源码或现场密码。到现场后，笔记本接入与服务器相同的业务网，使用装机单上的节点地址安装，不需要在线下载依赖。不要使用 VIP 当作装机地址；管理网仅用于装机后的维护。维护者在出发前私下提供现场维护密码，参见[密码交接](../docs/site-maintenance-credentials.md)。
 
 在标准 NixOS U 盘系统设好服务器静态 IP 和 `nixos` 临时密码，回到笔记本运行页面生成的命令：
 
