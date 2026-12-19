@@ -1,7 +1,4 @@
 umask 077
-if [[ $# == 3 && $1 == test-small-1 ]]; then
-  set -- test-small-1 standalone "$2" "$3"
-fi
 if [[ $# != 4 ]]; then
   echo "Usage: kun-assemble SITE NODE RUNTIME_TAR_ZST_OR_HTTPS_URL OUTPUT_TAR_ZST" >&2
   exit 2

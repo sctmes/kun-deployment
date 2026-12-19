@@ -2,34 +2,17 @@
 
 面向现场运维的操作步骤以[离线装机网站](https://sctmes.github.io/kun-deployment/)为准。本节的 `test-small-1` 示例只用于合成环境，宁福现场包见下节。
 
-On an x86_64 Linux Nix installation:
+构建工程师可以在已安装 Nix 的 x86-64 Linux 上，用配套运行包验证合成单机配置：
 
 ```sh
 nix --extra-experimental-features 'nix-command flakes' run \
   --no-write-lock-file path:./assembly \
-  -- test-small-1 /absolute/path/runtime.tar.zst "$PWD/site.tar.zst"
+  -- test-small-1 standalone /absolute/path/runtime.tar.zst "$PWD/site.tar.zst"
 ```
 
-A pinned public HTTPS release asset URL can replace the local archive path.
-Use the matching runtime release. The archive contains `kun`, `order_statistics.surli`,
-and `extension.surql`. Build these from the same KUN release on an authorized
-build host; the assembly host does not need the KUN checkout. The OST's
-runtime registration metadata is separate from the site package policy.
+运行包可用本地文件或锁定的 HTTPS Release 下载地址。它包含 KUN 二进制、OST、初始化 SQL 与 KUN 导出的通用运行模块；本仓库按锁定提交导入裸机底座并提供现场参数。运行包须与组装版本配套；已发布版本使用各自固定的组装提交。
 
-The release also carries a fixed modules/ directory exported by the KUN build.
-This repository imports those modules rather than maintaining a copy. It pins
-the public dotfiles hardware base and supplies the site inputs. Older rc.1
-archives predate this interface and continue to use the older assembler pin.
-
-The archive also carries a fixed modules/ directory exported by the KUN build.
-The composer imports those modules and pins the public dotfiles hardware base.
-Archives predating this interface continue to use their original assembler pin.
-
-The command needs working Nix and write permission on the output directory.
-It does not start SSH, install packages into the host profile, ask for
-credentials, or write a target disk. It emits a closure export and a list
-of system, disk and installer roots; no site-level key or checksum is
-required. The output is published only once it is complete.
+制包不连目标机、不问现场密码、不写目标盘。成功后才会生成含 NixOS 及其依赖、安装器、磁盘布局的离线包。
 
 ## 宁福一期现场包
 

@@ -39,14 +39,6 @@
         name = "kun-runtime-input";
         filter = path: type: type != "directory" || builtins.baseNameOf path != "modules";
       };
-      lib.ningfuHardware = { inventory, nodeName }:
-        import ./ningfu-hardware.nix { inherit nixpkgs disko dotfiles inventory nodeName; };
-      # Staged only; not an operator install profile.
-      lib.ningfuReplication = { inventory, nodeName, runtime }:
-        import ./ningfu-hardware.nix {
-          inherit nixpkgs disko dotfiles inventory nodeName;
-          additionalModules = [ (import (runtime + "/modules/witnessed-replication.nix") { inherit inventory nodeName; }) ];
-        };
       lib.ningfuCandidate = { inventory, nodeName, runtime }:
         let reactor = self.lib.reactorForTest runtime; in import ./ningfu-hardware.nix {
           inherit nixpkgs disko dotfiles inventory nodeName;

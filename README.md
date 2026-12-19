@@ -1,26 +1,18 @@
 # kun-deployment
 
-KUN 站点配置、裸机配置和离线安装工具。KUN 应用源码不在此仓库。
+KUN 站点配置、离线装机工具和运维网站。
 
 ## 现场装机入口
 
-从 [KUN 离线装机网站](https://sctmes.github.io/kun-deployment/) 选择站点和机器，按页面指引在 Windows（WSL2）或 x86-64 Linux 笔记本上制包，再到现场通过局域网安装。制包会下载固定版本的预发行二进制包，不需要 KUN 源码、GitHub 账号或现场密码。
+从 [KUN 离线装机网站](https://sctmes.github.io/kun-deployment/) 选择站点和机器，按页面指引在 Windows（WSL2）或 x86-64 Linux 笔记本上制包，再到现场通过局域网安装。制包使用锁定的运行包，不需要 KUN 源码、GitHub 账号或现场密码。
 
 - [装机和制包参考](assembly/README.md)
 - [宁福一期现场清单](sites/ningfu-phase1/README.md)：从业务网装机，通过 VIP 验收；管理网仅用于装机后的维护。
 
 ## 三仓边界
 
-- dotfiles 管通用裸机底座；本站依据锁定提交导入。
-- KUN 私仓维护服务、数据库和拓扑。公开 Release 发布其明确选出的二进制、OST、初始化 SQL 和部署模块，不发布应用源码。
-- 本仓库锁定版本、声明站点参数、组装和安装，并提供网页说明；不维护第二套应用或裸机模块。
+- `sctmes/dotfiles` 提供通用裸机底座；本仓库按锁定提交导入。
+- `sctmes/kun` 维护服务、数据库和通用拓扑；构建侧只导出明确列出的运行文件和模块。
+- 本仓库负责版本锁定、现场配置、组装安装、Release 分发和运维网站，不维护第二套应用或裸机模块。
 
-## 三仓边界
-
-- sctmes/dotfiles 管通用裸机底座；本仓库按锁定提交导入。
-- sctmes/kun 维护服务、数据库和拓扑；构建侧只导出公开制包所需的运行文件和模块。
-- 本仓库负责版本锁定、站点参数、组装和安装、Release 分发与网页说明，不维护第二套应用或裸机模块。
-
-## 历史演练
-
-仓库根 flake 和 [Small-1 旧 runbook](docs/small-1-runbook.md)只保留历史实验入口。根 flake 依赖开发机上的 KUN 源码检出。旧 runbook 的签名、单独校验和升级回退流程不属于现行现场装机流程。
+历史验证保留在 [Cluster-3 固定提交](https://github.com/sctmes/kun-deployment/tree/4f829f140d30d166d8094cc8d3831aedb0f37729)和 [Small-1 固定提交](https://github.com/sctmes/kun-deployment/tree/36de177e0e30db9e4ffd510f3db6f8d8f03a7bf9)，不作为现场装机入口。此前根目录的签名式制包工具可在[旧固定提交](https://github.com/sctmes/kun-deployment/tree/26944623eb3070d591c2ad3dcee84e474b4ee2ea)复现。
