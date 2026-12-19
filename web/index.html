@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#000000">
   <meta name="description" content="在 Windows 工作笔记本上准备 KUN 安装包，再到现场离线装机。">
   <title>KUN · 离线装机</title>
+  <link rel="icon" type="image/svg+xml" href="./brand/kun-favicon.svg">
   <link data-trunk rel="rust" data-bin="kun-deployment-web">
   <link data-trunk rel="css" href="style.css">
   <link data-trunk rel="copy-file" href="guide-v4.js">
@@ -60,9 +61,10 @@
       </section>
       <section class="chapter" id="install" data-step="install">
         <p class="eyebrow">03 / 到现场 · 服务器不联网</p><h2>启动安装 U 盘并装机</h2>
+        <p class="callout"><strong>宁福一期：装机和验收都接业务网（192.168.126.x）。</strong> 笔记本填现场分给笔记本的地址；服务器填右侧「设置固定 IP」里的地址。10.29.106.x 是装完后远程运维用的管理网，不用于现场装机。</p>
         <p class="warning"><strong>安装会清空指定系统盘。</strong> 只在约定的维护窗口执行；节点、固定地址或磁盘型号对不上就停。</p>
         <ol>
-          <li>把 NixOS 启动 U 盘插到<strong>服务器</strong>，开机时按屏幕提示打开启动菜单（Boot Menu），选带 <code>UEFI:</code> 标记的 U 盘项。进入 NixOS 菜单后选默认启动项，等到看到 <code>nixos@</code> 开头的命令提示符。不用在服务器上另开安装程序。若屏幕明确提示 Secure Boot 拦截，按现场规定处理后再启动。笔记本和服务器用网线接入同一个现场网络。没有 DHCP：在 Windows 的「设置 → 网络和 Internet → 以太网 → IP 分配 → 编辑」选手动 IPv4，填分给<strong>笔记本</strong>的地址，子网掩码或前缀长度看操作台的「笔记本网络」。同网段安装不用填网关或 DNS。宁福一期请接业务网，从设置固定 IP 到验收都用这张网，不接管理网。</li>
+          <li>把 NixOS 启动 U 盘插到<strong>服务器</strong>，开机时按屏幕提示打开启动菜单（Boot Menu），选带 <code>UEFI:</code> 标记的 U 盘项。进入 NixOS 菜单后选默认启动项，等到看到 <code>nixos@</code> 开头的命令提示符。不用在服务器上另开安装程序。若屏幕明确提示 Secure Boot 拦截，按现场规定处理后再启动。笔记本和服务器用网线接入同一个现场网络。没有 DHCP：在 Windows 的「设置 → 网络和 Internet → 以太网 → IP 分配 → 编辑」选手动 IPv4，填分给<strong>笔记本</strong>的地址，子网掩码或前缀长度看操作台的「笔记本网络」。同网段安装不用填网关或 DNS。</li>
           <li>在<strong>服务器屏幕</strong>上执行操作台中的「设置固定 IP」。最后一行要看到所选机器的地址；网卡显示没接线时先对照网口。</li>
           <li>仍在<strong>服务器屏幕</strong>上，输入 <code>passwd</code> 并回车。看到 <code>New password</code> 时输入你本次临时设的密码；看到 <code>Retype new password</code> 时再输入一遍。两次都不显示字符。看到 <code>password updated successfully</code> 再往下走。这个密码只给当前 U 盘系统的 <code>nixos</code> 用户用，不是 Windows 或 Ubuntu 的密码，拔掉 U 盘后也不再有效。</li>
           <li>回到<strong>笔记本的 Ubuntu</strong>，运行「开始安装」。提示 <code>[sudo]</code> 就输笔记本 Ubuntu 的密码；提示「服务器 U 盘系统的临时密码」就输刚才在服务器上设的密码。核对系统盘后，按提示输入节点名。若你选了首次上线，还要按提示输入「全新站点」确认。看到「站点登录密码」时，输入出发前向维护者领的现场维护密码，再输入一遍确认。不要把任何密码粘进命令。</li>
