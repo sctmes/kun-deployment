@@ -24,17 +24,17 @@
     "dotfiles": {
       "flake": false,
       "locked": {
-        "lastModified": 1797666077,
-        "narHash": "sha256-VLYXpjMBY4NEUV/nMrYKYBE6npjEJilDJO4qRIEwePM=",
+        "lastModified": 1797681661,
+        "narHash": "sha256-/TeGmRj+LncDEQs8ybEwRPKe4P3jWxzMvN/l8Fk1IMw=",
         "owner": "sctmes",
         "repo": "dotfiles",
-        "rev": "54560addbd218510f5d7f199900b3c5b021c987f",
+        "rev": "35adfe1a439af6ee6ac912afec7da7ecfba56b92",
         "type": "github"
       },
       "original": {
         "owner": "sctmes",
         "repo": "dotfiles",
-        "rev": "54560addbd218510f5d7f199900b3c5b021c987f",
+        "rev": "35adfe1a439af6ee6ac912afec7da7ecfba56b92",
         "type": "github"
       }
     },

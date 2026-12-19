@@ -3,7 +3,7 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/567a49d1913ce81ac6e9582e3553dd90a955875f";
     dotfiles = {
-      url = "github:sctmes/dotfiles/54560addbd218510f5d7f199900b3c5b021c987f";
+      url = "github:sctmes/dotfiles/35adfe1a439af6ee6ac912afec7da7ecfba56b92";
       flake = false;
     };
     reactor-src = {
