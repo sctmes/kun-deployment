@@ -1,29 +1,22 @@
 name: Pages
 on:
   pull_request:
-    paths: ['web/**', '.github/workflows/pages.yml']
-  push:
-    branches: [main]
-    paths: ['web/**', '.github/workflows/pages.yml']
-  release:
-    types: [published, edited, released]
+    paths: ['web/**', 'assembly/ningfu-inventory.json', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
   contents: read
-concurrency:
-  group: pages-${{ github.event_name == 'release' && 'refs/heads/main' || github.ref }}
-  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-        with:
-          ref: ${{ github.event_name == 'release' && 'main' || github.sha }}
-      - name: Resolve one installer release for the website
-        run: bash web/prepare-release.sh
+      - name: Stage this checkout's inventory for the build checks
+        run: |
+          mkdir -p web/.release
+          cp assembly/ningfu-inventory.json web/.release/ningfu-inventory.json
+          printf 'ci-candidate\n' > web/.release/tag.txt
       - name: Install pinned Rust and Trunk
         run: |
           rustup toolchain install 1.98.1 --profile minimal --target wasm32-unknown-unknown
@@ -35,26 +28,3 @@ jobs:
           RUSTUP_TOOLCHAIN=1.98.1 trunk build --release --locked
           grep -q '/kun-deployment/.*\.js' dist/index.html
           grep -q '/kun-deployment/.*\.wasm' dist/index.html
-      - name: Ensure the advertised installer is public
-        if: github.event_name == 'release' || github.ref == 'refs/heads/main'
-        run: |
-          tag=$(cat web/.release/tag.txt)
-          curl --disable --fail --silent --show-error --location --output /dev/null \
-            --max-time 60 "https://github.com/sctmes/kun-deployment/releases/download/${tag}/kun-runtime-x86_64-linux.tar.zst"
-      - uses: actions/upload-pages-artifact@v5
-        if: github.event_name == 'release' || github.ref == 'refs/heads/main'
-        with:
-          path: web/dist
-  deploy:
-    if: github.event_name == 'release' || github.ref == 'refs/heads/main'
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v5

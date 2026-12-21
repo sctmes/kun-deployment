@@ -85,7 +85,7 @@ document.addEventListener("click", event => {
     "KUN 离线装机单",
     site.selectedOptions[0].textContent.trim() + " / " + node.selectedOptions[0].textContent.trim(),
     "安装包：" + document.getElementById("site-archive").textContent.trim(),
-    "安装方式：" + (document.getElementById("new-site").checked ? "全新站点首次上线" : "普通安装（不自动接管）"),
+    "安装方式：" + (document.getElementById("new-site").checked ? "新站首装，或按维护者指引进行的整站清库重建" : "普通安装（不自动接管）"),
     document.getElementById("maintenance-password").textContent.trim(),
     "", heading.textContent.trim(),
     document.querySelector("#install .warning").textContent.trim(),

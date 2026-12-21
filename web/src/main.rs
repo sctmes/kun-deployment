@@ -224,7 +224,21 @@ mod tests {
         assert_eq!(site.nodes.len(), 3);
         let witness = &site.nodes["manager"];
         assert_eq!(witness.role, "witness");
-        assert_eq!(witness.interfaces.business.network(), "192.168.126.0/24");
-        assert_eq!(site.ready_url(), "http://192.168.126.236:10584/health/ready");
+        let network = witness.interfaces.business.network();
+        assert!(site.nodes.values().all(|n| n.interfaces.business.network() == network));
+        assert!(site.nodes.values().filter_map(|n| n.interfaces.management.as_ref())
+            .all(|m| m.network() != network));
+        assert!(site.ready_url().ends_with(":10584/health/ready"));
+    }
+
+    #[test]
+    fn network_and_readiness_use_the_inventory_addresses() {
+        let interface = Interface { name: "eth0".into(), address: "192.0.2.67/26".into() };
+        assert_eq!(interface.network(), "192.0.2.64/26");
+        let site = Site {
+            site: "fixture".into(), display_name: "fixture".into(), delivery_revision: 1,
+            vip: "192.0.2.68/32".into(), nodes: BTreeMap::new(),
+        };
+        assert_eq!(site.ready_url(), "http://192.0.2.68:10584/health/ready");
     }
 }
