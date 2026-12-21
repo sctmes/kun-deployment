@@ -9,6 +9,19 @@ KUN 站点配置、离线装机工具和运维网站。
 - [装机和制包参考](assembly/README.md)
 - [宁福一期现场清单](sites/ningfu-phase1/README.md)：从业务网装机，通过 VIP 验收；管理网仅用于装机后的维护。
 
+<a id="operations"></a>
+
+## 技术维护
+
+现场操作以[装机网站的故障提示](https://sctmes.github.io/kun-deployment/#after-install)为入口。维护者按以下场景进入 KUN 部署篇（需有 KUN 仓库读权限），查看命令、执行前提和必须停止的情况：
+
+- [原节点断电或断网后恢复](https://github.com/sctmes/kun/blob/main/ARCHITECTURE/deployment.md#witnessed-return)
+- [更换空白数据节点、恢复双副本](https://github.com/sctmes/kun/blob/main/ARCHITECTURE/deployment.md#witnessed-rejoin)
+- [业务中断、需要接管](https://github.com/sctmes/kun/blob/main/ARCHITECTURE/deployment.md#witnessed-takeover)
+- [已明确授权的整站清库重建](https://github.com/sctmes/kun/blob/main/ARCHITECTURE/deployment.md#site-install-and-rebuild)
+
+装机和验收不需要访问私有仓库。
+
 ## 版本怎么编号
 
 - **装机工具与通用运行包**：用同一个 `installer-v1`、`installer-v2` 等 Release 标签。标签指向配套的组装提交，该 Release 的资产提供对应运行包；正式开始按此编号前，沿用现有 `runtime-3.0.0-rc.1` 预发布；还未上线的演练阶段可原位替换这一条预发布。
