@@ -6,6 +6,10 @@
   "topology": "small-2-witnessed",
   "initialVipNode": "server-01",
   "vip": "192.168.126.236/32",
+  "maintenanceBastion": {
+    "address": "10.29.104.251",
+    "gateway": "10.29.106.190"
+  },
   "nodes": {
     "server-01": {
       "role": "data",

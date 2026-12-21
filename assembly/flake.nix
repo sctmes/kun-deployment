@@ -43,7 +43,10 @@
         let reactor = self.lib.reactorForTest runtime; in import ./ningfu-hardware.nix {
           inherit nixpkgs disko dotfiles inventory nodeName;
           additionalModules = [
-            (import ./maintenance-login.nix { management = inventory.nodes.${nodeName}.interfaces.management; })
+            (import ./maintenance-login.nix {
+              management = inventory.nodes.${nodeName}.interfaces.management;
+              bastion = inventory.maintenanceBastion or null;
+            })
             (import (runtime + "/modules/first-start.nix") { inherit inventory nodeName; })
             (import (runtime + "/modules/witnessed-replication.nix") { inherit inventory nodeName; })
           ] ++ lib.optionals (inventory.nodes.${nodeName}.role == "data") [

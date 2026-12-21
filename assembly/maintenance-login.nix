@@ -1,4 +1,4 @@
-{ management }:
+{ management, bastion ? null }:
 { lib, ... }:
 let
   inherit (lib) splitString toInt;
@@ -15,6 +15,15 @@ let
   ) + "/" + toString prefix;
 in
 {
+  # Install a return route for the known maintenance source, not a second default route.
+  networking.interfaces = lib.optionalAttrs (bastion != null) {
+    ${management.name}.ipv4.routes = [{
+      address = bastion.address;
+      prefixLength = 32;
+      via = bastion.gateway;
+    }];
+  };
+
   users.users.kun-maint = {
     isNormalUser = true;
     description = "KUN site maintenance";
@@ -27,7 +36,7 @@ in
     PasswordAuthentication = lib.mkForce true;
     PermitRootLogin = lib.mkForce "no";
     # The base opens port 22 only on the management interface.
-    AllowUsers = [ "kun-maint@${subnet}" ];
+    AllowUsers = [ "kun-maint@${subnet}" ] ++ lib.optional (bastion != null) "kun-maint@${bastion.address}";
     MaxAuthTries = 3;
   };
 }

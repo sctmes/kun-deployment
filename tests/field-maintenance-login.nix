@@ -10,7 +10,8 @@ pkgs.testers.runNixOSTest {
     server = { pkgs, lib, ... }: {
       imports = [
         (import ../assembly/maintenance-login.nix {
-          management.address = "192.0.2.10/26";
+          management = { name = "eth1"; address = "192.0.2.10/26"; };
+          bastion = { address = "203.0.113.11"; gateway = "192.0.2.11"; };
         })
       ];
       virtualisation.vlans = [ 1 2 ];
@@ -30,6 +31,8 @@ pkgs.testers.runNixOSTest {
         eth1.ipv4.addresses = lib.mkForce [
           { address = "192.0.2.11"; prefixLength = 26; }
           { address = "192.0.2.99"; prefixLength = 24; }
+          { address = "203.0.113.11"; prefixLength = 32; }
+          { address = "203.0.113.12"; prefixLength = 32; }
         ];
         eth2.ipv4.addresses = lib.mkForce [{ address = "198.51.100.11"; prefixLength = 24; }];
       };
@@ -69,6 +72,11 @@ pkgs.testers.runNixOSTest {
     laptop.fail(f"{maintenance} root@192.0.2.10 true")
     laptop.fail(f"{maintenance} kun-maint@198.51.100.10 true")
     # SSH is open on management port, but not for routed clients outside its CIDR.
+    server.succeed("ip route get 203.0.113.11 | grep -F 'via 192.0.2.11 dev eth1'")
+    laptop.succeed(f"{maintenance} -b 203.0.113.11 {target} id -un | grep -Fx kun-maint")
+    server.succeed("ip route add 203.0.113.12/32 via 192.0.2.11 dev eth1")
+    laptop.succeed("ping -I 203.0.113.12 -c1 192.0.2.10")
+    laptop.fail(f"{maintenance} -b 203.0.113.12 {target} true")
     server.succeed("ip route add 192.0.2.99/32 dev eth1")
     laptop.succeed("ping -I 192.0.2.99 -c1 192.0.2.10")
     laptop.fail(f"{maintenance} -b 192.0.2.99 {target} true")

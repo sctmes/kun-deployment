@@ -5,7 +5,7 @@ use serde::Deserialize;
 use std::{collections::BTreeMap, net::Ipv4Addr, sync::LazyLock};
 
 const REPO: &str = "sctmes/kun-deployment";
-const INSTALLER_RELEASE: &str = include_str!("../installer-release.txt");
+const INSTALLER_RELEASE: &str = include_str!("../.release/tag.txt");
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -36,7 +36,7 @@ struct Interface {
 }
 
 static SITES: LazyLock<[Site; 1]> = LazyLock::new(|| {
-    [serde_json::from_str(include_str!("../../assembly/ningfu-inventory.json"))
+    [serde_json::from_str(include_str!("../.release/ningfu-inventory.json"))
         .expect("invalid public site inventory")]
 });
 
