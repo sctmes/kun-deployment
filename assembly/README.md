@@ -21,7 +21,7 @@ nix --extra-experimental-features 'nix-command flakes' run \
 在标准 NixOS U 盘系统设好服务器静态 IP 和 `nixos` 临时密码，回到笔记本运行页面生成的命令：
 
 ```sh
-tar --zstd -xOf kun-ningfu-phase1-r1.tar.zst install.sh > install.sh
+tar --zstd --occurrence=1 -xOf kun-ningfu-phase1-r1.tar.zst install.sh > install.sh
 bash install.sh kun-ningfu-phase1-r1.tar.zst server-01
 ```
 

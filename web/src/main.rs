@@ -169,7 +169,7 @@ fn App() -> impl IntoView {
                 let network = format!("nmcli device status\nsudo nmcli con add type ethernet ifname {nic} con-name kun-install ipv4.method manual ipv4.addresses {prefix}\nsudo nmcli con up kun-install\nip -br addr show {nic}");
                 let mode = if new_site.get() { " --new-site" } else { "" };
                 let install = format!(r#"cd ~/kun-install &&
-tar --zstd -xOf {archive} install.sh > install.sh &&
+tar --zstd --occurrence=1 -xOf {archive} install.sh > install.sh &&
 bash install.sh {archive} {node}{mode}"#);
                 view! {
                     <p class="callout" id="install-network"><strong>{format!("{}：装机和验收接业务网（{}）。", site_config.display_name, business_network)}</strong>{" "}{management}</p>
