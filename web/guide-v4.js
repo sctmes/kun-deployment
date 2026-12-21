@@ -113,7 +113,7 @@ document.addEventListener("click", event => {
     document.querySelector("#help h2").textContent.trim());
   document.querySelectorAll("#help .help-item").forEach(item => {
     lines.push(item.querySelector("h3").textContent.trim(),
-      ...[...item.querySelectorAll("p")].map(p => p.textContent.trim()), "");
+      ...[...item.querySelectorAll("p, li")].map(entry => entry.textContent.trim()), "");
   });
   const url = URL.createObjectURL(new Blob(["\ufeff", lines.join("\n").replace(/\r?\n/g, "\r\n")], {type:"text/plain;charset=utf-8"}));
   const link = document.createElement("a");
