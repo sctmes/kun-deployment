@@ -22,6 +22,9 @@ GitHub Pages 从 `gh-pages` 根目录发布。PR 工作流只检查候选清单�
 
 ```bash
 bash web/prepare-release.sh
+tag=$(cat web/.release/tag.txt)
+curl -q -fSL --output /dev/null \
+  "https://github.com/sctmes/kun-deployment/releases/download/$tag/kun-runtime-x86_64-linux.tar.zst"
 (cd web && RUSTUP_TOOLCHAIN=1.98.1 trunk build --release --locked)
 ```
 
