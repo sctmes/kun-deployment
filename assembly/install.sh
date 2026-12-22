@@ -16,29 +16,42 @@ if ! tar --zstd --occurrence=1 -xOf "$bundle" "nodes/$node.tsv" > "$work/identit
   echo "安装包里没有这个节点：$node。请从装机页确认节点名。" >&2
   exit 2
 fi
-IFS=$'\t' read -r target disk < "$work/identity.tsv"
-[[ $target =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ && $disk =~ ^/dev/disk/by-id/[a-zA-Z0-9_.:-]+$ ]] || exit 2
+IFS=$'\t' read -r target disk data_disk < "$work/identity.tsv"
+disk_id='^/dev/disk/by-id/[a-zA-Z0-9_.:-]+$'
+[[ $target =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ && $disk =~ $disk_id ]] || exit 2
+[[ -z $data_disk || ( $data_disk =~ $disk_id && $data_disk != "$disk" ) ]] || exit 2
 tar --zstd --occurrence=1 -xOf "$bundle" site.tsv > "$work/site.tsv"
 IFS=$'\t' read -r site site_name revision < "$work/site.tsv"
 [[ $site =~ ^[a-z0-9-]+$ && -n $site_name && $revision =~ ^[1-9][0-9]*$ ]] || exit 2
 tar --zstd --occurrence=1 -xOf "$bundle" store-roots.tsv > "$work/store-roots.tsv"
 declare -A roots=()
 store_path='^/nix/store/[a-z0-9]{32}-[^/[:space:]]+$'
-while IFS=$'\t' read -r name system disko; do
+while IFS=$'\t' read -r name system disko fresh_disko; do
   case "$name" in
     installer)
-      [[ -z ${roots[installer]+present} && $system =~ $store_path && -z $disko ]] || exit 2
+      [[ -z ${roots[installer]+present} && $system =~ $store_path && -z $disko && -z $fresh_disko ]] || exit 2
       roots[installer]=$system
       ;;
     "$node")
-      [[ -z ${roots[system]+present} && $system =~ $store_path && $disko =~ $store_path ]] || exit 2
+      [[ -z ${roots[system]+present} && $system =~ $store_path && $disko =~ $store_path && $fresh_disko =~ $store_path ]] || exit 2
       roots[system]=$system
       roots[disko]=$disko
+      if [[ $new_site == --new-site ]]; then
+        roots[disko]=$fresh_disko
+        if [[ -n $data_disk ]]; then
+          [[ $fresh_disko != "$disko" ]] || exit 2
+        else
+          [[ $fresh_disko == "$disko" ]] || exit 2
+        fi
+      fi
       ;;
   esac
 done < "$work/store-roots.tsv"
 [[ ${#roots[@]} == 3 ]] || exit 2
 printf '现场：%s（装机包 r%s）\n节点：%s\n业务网安装地址：%s\n声明的系统盘：%s\n' "$site_name" "$revision" "$node" "$target" "$disk" >&2
+if [[ $new_site == --new-site && -n $data_disk ]]; then
+  printf '本次也将清空的数据盘：%s\n' "$data_disk" >&2
+fi
 tar --zstd -xOf "$bundle" store.export | sudo "$(command -v nix-store)" --option substitute false --import >/dev/null
 nix --extra-experimental-features nix-command path-info --offline "${roots[system]}" "${roots[disko]}" "${roots[installer]}" >/dev/null
 IFS= read -rsp '请输入服务器 U 盘系统的临时密码（输入不显示）: ' SSHPASS
@@ -48,11 +61,11 @@ export SSHPASS
 opts=(-o "UserKnownHostsFile=$work/known_hosts" -o GlobalKnownHostsFile=/dev/null -o StrictHostKeyChecking=accept-new -o UpdateHostKeys=no)
 "${roots[installer]}/bin/sshpass" -e ssh -n -F /dev/null "${opts[@]}" "nixos@$target" \
   "test \"\$(. /etc/os-release; printf %s \"\$VARIANT_ID\")\" = installer"
-echo '将清空声明的系统盘。确认是你要安装的节点后，输入节点名继续：' >&2
+echo '将清空上面列出的磁盘。确认是你要安装的节点后，输入节点名继续：' >&2
 read -r checked
 [[ $checked == "$node" ]] || exit 2
 if [[ $new_site == --new-site ]]; then
-  echo '仅在新站首装，或维护者已批准整站清库且确认旧业务入口均已隔离、两台数据盘已清理时，输入「全新站点」。重装或替换单台机器请退出，重新运行不带 --new-site 的命令。' >&2
+  echo '仅在新站首装，或维护者已批准整站清库且确认旧业务入口均已隔离时，输入「全新站点」。重装或替换单台机器请退出，重新运行不带 --new-site 的命令。' >&2
   read -r checked
   [[ $checked == '全新站点' ]] || exit 2
 fi

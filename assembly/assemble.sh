@@ -65,7 +65,12 @@ fi
     node_name=${node##*/}
     system=$(readlink -- "$system_link")
     disko=$(readlink -- "$node/disko")
-    printf '%s\t%s\t%s\n' "$node_name" "$system" "$disko"
+    fresh_disko=$disko
+    if [[ -L $node/fresh-disko ]]; then
+      fresh_disko=$(readlink -- "$node/fresh-disko")
+      paths+=("$fresh_disko")
+    fi
+    printf '%s\t%s\t%s\t%s\n' "$node_name" "$system" "$disko" "$fresh_disko"
     paths+=("$system" "$disko")
     if [[ -f $node/identity.tsv ]]; then
       install -Dm644 "$node/identity.tsv" "$work/bundle/nodes/$node_name.tsv"

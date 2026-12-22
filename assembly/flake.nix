@@ -70,6 +70,7 @@
                   lib.concatStringsSep "\t" [
                     (builtins.head (lib.splitString "/" node.interfaces.business.address))
                     node.disks.system.byId
+                    (node.disks.data.byId or "")
                   ] + "\n"
                 );
               }) inventory.nodes
@@ -78,7 +79,15 @@
           lib.concatLists (lib.mapAttrsToList (name: node: [
             { name = "${name}/system"; path = node.config.system.build.toplevel; }
             { name = "${name}/disko"; path = node.config.system.build.diskoScript; }
-          ] ++ lib.optional (!synthetic) {
+          ] ++ lib.optional (!synthetic && (inventory.nodes.${name}.disks ? data)) {
+            name = "${name}/fresh-disko";
+            path = import ./fresh-disko.nix {
+              inherit pkgs;
+              systemDisk = inventory.nodes.${name}.disks.system.byId;
+              dataDisk = inventory.nodes.${name}.disks.data.byId;
+              disko = node.config.system.build.diskoScript;
+            };
+          } ++ lib.optional (!synthetic) {
             name = "${name}/identity.tsv"; path = node.identity;
           }) nodes) ++ [
             { name = "installer"; path = if synthetic then installer else fieldInstaller; }
