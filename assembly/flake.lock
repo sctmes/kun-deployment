@@ -21,6 +21,23 @@
         "type": "github"
       }
     },
+    "dotfiles": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797681661,
+        "narHash": "sha256-/TeGmRj+LncDEQs8ybEwRPKe4P3jWxzMvN/l8Fk1IMw=",
+        "owner": "sctmes",
+        "repo": "dotfiles",
+        "rev": "35adfe1a439af6ee6ac912afec7da7ecfba56b92",
+        "type": "github"
+      },
+      "original": {
+        "owner": "sctmes",
+        "repo": "dotfiles",
+        "rev": "35adfe1a439af6ee6ac912afec7da7ecfba56b92",
+        "type": "github"
+      }
+    },
     "flake-parts": {
       "inputs": {
         "nixpkgs-lib": [
@@ -40,26 +57,6 @@
         "owner": "hercules-ci",
         "repo": "flake-parts",
         "type": "github"
-      }
-    },
-    "kun": {
-      "inputs": {
-        "nixpkgs": "nixpkgs",
-        "rust-overlay": "rust-overlay"
-      },
-      "locked": {
-        "lastModified": 1789652235,
-        "narHash": "sha256-ER98qVNL5ZiZL3Z4ALKvB8u3uzlGtr8Gn+uTjNROODA=",
-        "ref": "refs/heads/refactor/kun-status-only",
-        "rev": "df804fe93b1ed6719031d43601ecc70f835a7dc2",
-        "revCount": 215,
-        "type": "git",
-        "url": "file:///home/zky/project/kun"
-      },
-      "original": {
-        "rev": "df804fe93b1ed6719031d43601ecc70f835a7dc2",
-        "type": "git",
-        "url": "file:///home/zky/project/kun"
       }
     },
     "nix-vm-test": {
@@ -137,26 +134,6 @@
         "type": "github"
       }
     },
-    "nixos-images_2": {
-      "inputs": {
-        "nixos-stable": "nixos-stable_2",
-        "nixos-unstable": "nixos-unstable"
-      },
-      "locked": {
-        "lastModified": 1749086071,
-        "narHash": "sha256-4+fY7i+q78F3t6APz0cMC4kRxsyCb+UTyfhbckkCd7Q=",
-        "owner": "nix-community",
-        "repo": "nixos-images",
-        "rev": "aa38dbbdf0e955baef7e03dfc4265ae3fdac4808",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nix-community",
-        "repo": "nixos-images",
-        "rev": "aa38dbbdf0e955baef7e03dfc4265ae3fdac4808",
-        "type": "github"
-      }
-    },
     "nixos-stable": {
       "locked": {
         "lastModified": 1749086602,
@@ -173,40 +150,6 @@
         "type": "github"
       }
     },
-    "nixos-stable_2": {
-      "locked": {
-        "lastModified": 1749024892,
-        "narHash": "sha256-OGcDEz60TXQC+gVz5sdtgGJdKVYr6rwdzQKuZAJQpCA=",
-        "ref": "nixos-25.05",
-        "rev": "8f1b52b04f2cb6e5ead50bd28d76528a2f0380ef",
-        "shallow": true,
-        "type": "git",
-        "url": "https://github.com/NixOS/nixpkgs"
-      },
-      "original": {
-        "ref": "nixos-25.05",
-        "shallow": true,
-        "type": "git",
-        "url": "https://github.com/NixOS/nixpkgs"
-      }
-    },
-    "nixos-unstable": {
-      "locked": {
-        "lastModified": 1748856973,
-        "narHash": "sha256-RlTsJUvvr8ErjPBsiwrGbbHYW8XbB/oek0Gi78XdWKg=",
-        "ref": "nixpkgs-unstable",
-        "rev": "e4b09e47ace7d87de083786b404bf232eb6c89d8",
-        "shallow": true,
-        "type": "git",
-        "url": "https://github.com/NixOS/nixpkgs"
-      },
-      "original": {
-        "ref": "nixpkgs-unstable",
-        "shallow": true,
-        "type": "git",
-        "url": "https://github.com/NixOS/nixpkgs"
-      }
-    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1781577229,
@@ -218,56 +161,35 @@
       },
       "original": {
         "owner": "NixOS",
-        "ref": "nixos-unstable",
         "repo": "nixpkgs",
+        "rev": "567a49d1913ce81ac6e9582e3553dd90a955875f",
         "type": "github"
       }
     },
-    "nixpkgs_2": {
+    "reactor-src": {
+      "flake": false,
       "locked": {
-        "lastModified": 1781577229,
-        "narHash": "sha256-lrp67w8AulE9Ks53n27I45ADSzbOCn4H+CNW1Ck8B+8=",
-        "owner": "NixOS",
-        "repo": "nixpkgs",
-        "rev": "567a49d1913ce81ac6e9582e3553dd90a955875f",
+        "lastModified": 1784546664,
+        "narHash": "sha256-4OrlaLVI3sc+N/pzqaJWiJtQ35vc6RwUAkzGWuruM9Y=",
+        "owner": "LINBIT",
+        "repo": "drbd-reactor",
+        "rev": "21f8d5705a037e6c160fcc07c6fcad81bc0b06f1",
         "type": "github"
       },
       "original": {
-        "owner": "NixOS",
-        "repo": "nixpkgs",
-        "rev": "567a49d1913ce81ac6e9582e3553dd90a955875f",
+        "owner": "LINBIT",
+        "repo": "drbd-reactor",
+        "rev": "21f8d5705a037e6c160fcc07c6fcad81bc0b06f1",
         "type": "github"
       }
     },
     "root": {
       "inputs": {
         "disko": "disko",
-        "kun": "kun",
+        "dotfiles": "dotfiles",
         "nixos-anywhere": "nixos-anywhere",
-        "nixos-images": "nixos-images_2",
-        "nixpkgs": "nixpkgs_2"
-      }
-    },
-    "rust-overlay": {
-      "inputs": {
-        "nixpkgs": [
-          "kun",
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1782443907,
-        "narHash": "sha256-P+pADLtK7qC1mz0/5Xq9uF77oahUR4zYLTaitiHsUHg=",
-        "ref": "master",
-        "rev": "4b06ff4acf3491ff69721df852507fcc51d0a13d",
-        "revCount": 2219,
-        "type": "git",
-        "url": "https://github.com/oxalica/rust-overlay.git"
-      },
-      "original": {
-        "ref": "master",
-        "type": "git",
-        "url": "https://github.com/oxalica/rust-overlay.git"
+        "nixpkgs": "nixpkgs",
+        "reactor-src": "reactor-src"
       }
     },
     "treefmt-nix": {
