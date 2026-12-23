@@ -9,8 +9,8 @@
   <link rel="icon" type="image/svg+xml" href="https://kun-demo.bigdick.live/favicon.svg?v=2" sizes="any">
   
 <script type="module">
-import init, * as bindings from '/kun-deployment/kun-deployment-web-803df75e2cae2bc5.js';
-const wasm = await init({ module_or_path: '/kun-deployment/kun-deployment-web-803df75e2cae2bc5_bg.wasm' });
+import init, * as bindings from '/kun-deployment/kun-deployment-web-1e6288e3b3d8c7fa.js';
+const wasm = await init({ module_or_path: '/kun-deployment/kun-deployment-web-1e6288e3b3d8c7fa_bg.wasm' });
 
 
 window.wasmBindings = bindings;
@@ -22,7 +22,7 @@ dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
   <link rel="stylesheet" href="/kun-deployment/style-504e08b64905d814.css" integrity="sha384-yMxVskXQOC5HeHijcjv6IHmRlDbnf5mbVsJY4ah0xJ6Xc2tOH3CSZFvmcCsZG0hq"/>
   
   
-<link rel="modulepreload" href="/kun-deployment/kun-deployment-web-803df75e2cae2bc5.js" crossorigin="anonymous" integrity="sha384-KgL4txqKTaxhcOpk7IyDyJlgVWeKa1yW3+WqmWkQuKSINeTCplmSpNXOXetnY3CY"><link rel="preload" href="/kun-deployment/kun-deployment-web-803df75e2cae2bc5_bg.wasm" crossorigin="anonymous" integrity="sha384-/TOEDegkvw3zjY8h87UmtX9CxlHCNltEMEwnBna6UFJHPo+tGagm8DClgV1dS23J" as="fetch" type="application/wasm"></head>
+<link rel="modulepreload" href="/kun-deployment/kun-deployment-web-1e6288e3b3d8c7fa.js" crossorigin="anonymous" integrity="sha384-KgL4txqKTaxhcOpk7IyDyJlgVWeKa1yW3+WqmWkQuKSINeTCplmSpNXOXetnY3CY"><link rel="preload" href="/kun-deployment/kun-deployment-web-1e6288e3b3d8c7fa_bg.wasm" crossorigin="anonymous" integrity="sha384-7vRGrFRODr/dPPGLoGZFaMo1emrt3yssAif6ZrQPzETOWv/TUXoI6kpd3OtDgi7K" as="fetch" type="application/wasm"></head>
 <body>
 <a class="skip" href="#content">跳到操作指南</a>
 <header class="top">
@@ -65,7 +65,7 @@ dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
         <p class="eyebrow">02 / 出发前 · 保持联网</p><h2>给整个现场制包</h2>
         <p class="callout" id="maintenance-password"><strong>出发前先领现场维护密码。</strong> 联系维护者 <a class="dashed" href="https://x.com/ysun1993">X：@ysun1993</a>，告诉他你要去哪个现场。密码由维护者私下提供，别发在公开帖子，也别写进装机单。</p>
         <ol>
-          <li>在操作台选择现场。一个现场只制一个安装包，里面包含该现场的所有机器。只有整个站点第一次上线、从未承载过业务时，才勾选「全新站点首次上线」，所有节点都用同一种安装方式。重装或换机不要勾选。</li>
+          <li>在操作台选择现场。一个现场只制一个安装包，里面包含该现场的所有机器。根据<a class="dashed" href="#first-start-help">首次上线的帮助</a>选择安装方式。同一次整站安装的所有节点都用同一种方式。</li>
           <li>在 Ubuntu 窗口运行操作台的「建立制包目录」，再运行「生成安装包」。等命令结束并打印 <code>.tar.zst</code> 文件路径。文件留在这台笔记本，不用解压。</li>
           <li>在操作台选一台要装的机器，点「保存所选机器的离线装机单」。其他要装的机器也各保存一张单，不用重新制包。把装机单和这一个安装包一起留在笔记本。带上 NixOS 安装 U 盘。现场没有外网，打开装机单就能继续。</li>
         </ol>
@@ -73,27 +73,35 @@ dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
       <section class="chapter" id="install" data-step="install">
         <p class="eyebrow">03 / 到现场 · 服务器不联网</p><h2>启动安装 U 盘并装机</h2>
         <p class="callout"><strong>装机和验收都接业务网。</strong> 笔记本填分给它的地址，服务器用对应装机单上的「设置固定 IP」。开始安装的命令已选好节点，不用再填服务器地址。</p>
-        <p class="warning"><strong>安装会清空指定系统盘。</strong> 只在约定的维护窗口执行；节点、固定地址或磁盘型号对不上就停。</p>
+        <p class="warning"><strong>安装会清空指定系统盘。选「全新站点首次上线」时，数据机的指定数据盘也会清空。</strong> 只在约定的维护窗口执行；节点、固定地址或磁盘型号对不上就停。</p>
         <ol>
           <li>把 NixOS 启动 U 盘插到<strong>服务器</strong>，开机时按屏幕提示打开启动菜单（Boot Menu），选带 <code>UEFI:</code> 标记的 U 盘项。进入 NixOS 菜单后选默认启动项，等到看到 <code>nixos@</code> 开头的命令提示符。不用在服务器上另开安装程序。若屏幕明确提示 Secure Boot 拦截，按现场规定处理后再启动。笔记本和服务器用网线接入同一个现场网络。没有 DHCP：在 Windows 的「设置 → 网络和 Internet → 以太网 → IP 分配 → 编辑」选手动 IPv4，填分给<strong>笔记本</strong>的地址，子网掩码或前缀长度看操作台的「笔记本网络」。同网段安装不用填网关或 DNS。</li>
           <li>在<strong>服务器屏幕</strong>上执行操作台中的「设置固定 IP」。最后一行要看到所选机器的地址；网卡显示没接线时先对照网口。</li>
           <li>仍在<strong>服务器屏幕</strong>上，输入 <code>passwd</code> 并回车。看到 <code>New password</code> 时输入你本次临时设的密码；看到 <code>Retype new password</code> 时再输入一遍。两次都不显示字符。看到 <code>password updated successfully</code> 再往下走。这个密码只给当前 U 盘系统的 <code>nixos</code> 用户用，不是 Windows 或 Ubuntu 的密码，拔掉 U 盘后也不再有效。</li>
-          <li>回到<strong>笔记本的 Ubuntu</strong>，运行「开始安装」。提示 <code>[sudo]</code> 就输笔记本 Ubuntu 的密码；提示「服务器 U 盘系统的临时密码」就输刚才在服务器上设的密码。核对系统盘后，按提示输入节点名。若你选了首次上线，还要按提示输入「全新站点」确认。看到「站点登录密码」时，输入出发前向维护者领的现场维护密码，再输入一遍确认。不要把任何密码粘进命令。</li>
+          <li>回到<strong>笔记本的 Ubuntu</strong>，运行「开始安装」。提示 <code>[sudo]</code> 就输笔记本 Ubuntu 的密码；提示「服务器 U 盘系统的临时密码」就输刚才在服务器上设的密码。核对终端列出的要清空的磁盘，再按提示输入节点名。若你勾选了「全新站点首次上线」，还要按提示输入「全新站点」确认。看到「站点登录密码」时，输入出发前向维护者领的现场维护密码，再输入一遍确认。不要把任何密码粘进命令。</li>
         </ol>
       </section>
       <section class="chapter" id="check" data-step="check">
         <p class="eyebrow">04 / 安装完成</p><h2>拔 U 盘，开机验收</h2>
         <ol>
           <li>看到「安装完成」后关机，拔掉 U 盘，再开机。屏幕应从系统盘启动。</li>
-          <li>全新站点：等这个现场的所有机器都从硬盘启动，开机顺序不限。空的数据盘会自动加入并开始同步；检测到旧分区或数据就会停下来，不会自动擦除。同步完成后自动上线；大容量数据盘首次同步可能要数小时。用<strong>笔记本的浏览器</strong>打开操作台中的「KUN 就绪检查」。验收沿用安装时的业务网连接，无需换网或改笔记本 IP。</li>
+          <li>启用了首次上线：等现场所有机器从硬盘启动，开机顺序不限。系统会在满足上线条件后开放业务入口。用<strong>笔记本的浏览器</strong>打开操作台中的「KUN 就绪检查」。验收沿用安装时的业务网连接，无需换网或改笔记本 IP。</li>
         </ol>
-        <p>浏览器显示 <code>ready</code>，就说明 KUN 已就绪。再按现场安排试一次业务操作。不用逐台登录。旧站点的重装或换机不自动接管业务入口，由维护者继续处理。</p>
+        <p>浏览器显示 <code>ready</code>，就说明 KUN 已就绪。再按现场安排试一次业务操作。不用逐台登录。旧站点重装或换机后，按<a class="dashed" href="#after-install">下方故障提示</a>判断下一步。</p>
       </section>
       <section class="chapter" id="help" data-step="help">
         <p class="eyebrow">遇到问题</p><h2>装机帮助</h2>
-        <div class="help-item" id="connection"><h3>连不上机器，或提示磁盘不匹配</h3><p>装机连不上，先查网线、Windows 固定 IP 和服务器屏幕上的 IP。就绪检查打不开，先确认所有机器已开机、笔记本能连到现场业务网；刚装好也可能还在同步。磁盘不匹配就停，不要换盘重试。回报机器名、卡住的步骤和第一条报错，不要发密码。</p></div>
+        <div class="help-item" id="connection"><h3>连不上机器，或提示磁盘不匹配</h3><p>装机连不上，先查网线、Windows 固定 IP 和服务器屏幕上的 IP。就绪检查打不开，先确认所有机器已开机、笔记本能连到现场业务网；刚装好也可能还未就绪。磁盘不匹配就停，不要换盘重试。回报机器名、卡住的步骤和第一条报错，不要发密码。</p></div>
+        <div class="help-item" id="after-install" tabindex="-1">
+          <h3>装好后遇到故障怎么办？</h3>
+          <ol>
+            <li><strong>原机断网或断电后恢复：</strong>计划整站关机时，趁另一台数据机、见证和现场网络仍正常，先正常关闭当前承载业务入口的机器（不知道是哪台就先问维护者），等它完全关机，再关另一台数据机，最后关见证；三台都关完再停现场网络。不用登录服务器执行其他命令。意外断电或断网后，原系统和数据盘都在，就保留原盘，不重装。恢复时确认两台数据机和见证都已开机、现场网络已恢复；同步完成后，系统才会尝试恢复原业务入口，不会自动换到另一台。用「KUN 就绪检查」验收；仍打不开就联系维护者，不要重装。</li>
+            <li><strong>只重装或更换一台：</strong>先向维护者取得该现场原有或与现役版本匹配的装机包，不要直接用新版替换旧机器。不要勾「全新站点首次上线」。装完告诉维护者是哪台机器；更换数据机后，由维护者恢复第二份副本。装好不等于可以接管业务。</li>
+            <li><strong>整站都起不来：</strong>先联系维护者，不自行清盘或用首次上线重试。</li>
+          </ol>
+        </div>
         <div class="help-item" id="witness"><h3>什么是见证节点？</h3><p>见证节点（manager）参与判断哪台数据服务器能继续工作，不存业务数据，也不对外提供 KUN 服务。给它装机时，选它自己的机器项即可。</p></div>
-        <div class="help-item" id="first-start-help" tabindex="-1"><h3>什么时候勾选「全新站点首次上线」？</h3><p><strong>勾选：</strong>只有整个站点从未上线，所有节点都从零安装，才勾选。开机后系统会等数据同步完成，再自动开放业务入口。发现数据盘有旧分区或数据时会停下，不会替你擦除。</p><p><strong>不勾选：</strong>已有站点的重装、换机，或不确定现场情况时，保持不勾选。安装器只装系统，不自动初始化数据盘，也不接管业务入口；后续恢复由维护者处理。</p></div>
+        <div class="help-item" id="first-start-help" tabindex="-1"><h3>什么时候勾选「全新站点首次上线」？</h3><p><strong>勾选：</strong>新站从零安装时勾选。如果维护者明确批准整站清库重建、确认旧业务入口都已隔离，并提供支持此流程的安装包，也按维护者指引勾选。安装器会自动清空清单列出的目标盘，不必提前手工清理。不要拿旧包按整站清库流程操作。</p><p><strong>不勾选：</strong>已有站点只重装或更换一台机器，或不确定现场情况时，保持不勾选。安装器只装系统，不自动初始化数据盘，也不接管业务入口；后续恢复由维护者处理。</p></div>
       </section>
     </div>
     <aside class="tools" id="tools" data-active="prepare" aria-label="当前步骤的工具">
@@ -114,7 +122,7 @@ dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
     </aside>
   </div>
 </main>
-<footer class="shell"><a href="https://kun.bigdick.live/">KUN 产品网站 ↗</a><a id="installer-release">装机工具版本说明 ↗</a><div class="credits"><a href="https://leptos.dev/"><img src="./brand/leptos.svg" width="18" height="18" alt="">Powered by Leptos</a><a href="https://github.com/Yazelix/eon"><img src="./brand/eon.png" width="18" height="18" alt="">Developed with eon</a></div></footer>
+<footer class="shell"><a href="https://kun.bigdick.live/">KUN 产品网站 ↗</a><a id="installer-release">装机工具版本说明 ↗</a><a href="https://github.com/sctmes/kun-deployment#operations">技术维护 ↗</a><div class="credits"><a href="https://leptos.dev/"><img src="./brand/leptos.svg" width="18" height="18" alt="">Powered by Leptos</a><a href="https://github.com/Yazelix/eon"><img src="./brand/eon.png" width="18" height="18" alt="">Developed with eon</a></div></footer>
 <script type="module" src="./guide-v4.js"></script>
 </body>
 </html>
