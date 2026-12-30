@@ -6,6 +6,8 @@ KUN 站点配置、离线装机工具和运维网站。
 
 从 [KUN 离线装机网站](https://sctmes.github.io/kun-deployment/) 选择现场，按页面指引在 Windows（WSL2）或 x86-64 Linux 笔记本上制包，再按各机器的装机单到现场安装。每个现场只需制一个安装包。制包使用锁定的运行包，不需要 KUN 源码、GitHub 账号或现场密码。
 
+**Windows 找不到 Ubuntu-24.04？** 如果 `wsl -l -o` 没列出它，或 `wsl --version` 提示参数无效，先在管理员 PowerShell 运行 `wsl --update`。更新失败可安装[微软发布的 WSL 安装包](https://github.com/microsoft/WSL/releases/latest)（Intel/AMD 电脑选 `x64.msi` 结尾的文件）。重开 PowerShell，用 `wsl --version` 确认 WSL 版本至少为 2.4.10 后，[回到第 1 步](https://sctmes.github.io/kun-deployment/#prepare)，重新执行操作台命令 ①。
+
 - [装机和制包参考](assembly/README.md)
 - [宁福一期现场清单](sites/ningfu-phase1/README.md)：从业务网装机，通过 VIP 验收；管理网仅用于装机后的维护。
 

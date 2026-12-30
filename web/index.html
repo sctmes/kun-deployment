@@ -32,7 +32,17 @@
         <p class="eyebrow">01 / 出发前 · 第一次做</p><h2>准备 Windows 笔记本</h2>
         <p class="muted">已装好 WSL2、Nix 和基础工具？<a class="dashed" href="#live-usb">跳到制作启动 U 盘 →</a> 两样都准备好了就<a class="dashed" href="#bundle">直接去制包</a>。</p>
         <ol>
-          <li>让笔记本联网。在 Windows 开始菜单搜索 <strong>PowerShell</strong>，右键选「以管理员身份运行」，复制操作台第一条命令，粘贴并按回车。若提示重启，重启后从开始菜单打开 <strong>Ubuntu 24.04 LTS</strong>。</li>
+          <li>让笔记本联网。在 Windows 开始菜单搜索 <strong>PowerShell</strong>，右键选「以管理员身份运行」，复制操作台第一条命令，粘贴并按回车。若提示重启，重启后从开始菜单打开 <strong>Ubuntu 24.04 LTS</strong>。
+            <details id="wsl-help" class="callout">
+              <summary>找不到 Ubuntu-24.04，或不识别 <code>wsl --version</code>？</summary>
+              <p>WSL 软件可能过旧。<code>wsl --status</code> 显示「默认版本 2」只说明新装的发行版默认使用 WSL 2。要查看 WSL 软件版本，请运行 <code>wsl --version</code>。</p>
+              <ol type="a">
+                <li><strong>更新 WSL。</strong>保存工作，关闭 Ubuntu 窗口。在管理员 PowerShell 运行 <code>wsl --update</code>，然后重开 PowerShell，运行 <code>wsl --version</code>。<a class="dashed" href="https://ubuntu.com/wsl/docs/latest/howto/install-ubuntu-wsl2/">新版 Ubuntu 镜像 ↗</a>要求 WSL 软件版本至少为 <strong>2.4.10</strong>。</li>
+                <li><strong>更新失败、版本过低或仍不识别命令时，</strong>从<a class="dashed" href="https://github.com/microsoft/WSL/releases/latest">微软 WSL 最新正式版 ↗</a>的「Assets」下载并安装以 <code>x64.msi</code> 结尾的文件（Intel/AMD 电脑）。按提示重启后再查 <code>wsl --version</code>。</li>
+              </ol>
+              <p>WSL 更新成功后，<a class="dashed" href="#prepare">回到第 1 步</a>，重新执行操作台命令 ①。</p>
+            </details>
+          </li>
           <li>第一次打开 Ubuntu 时，按提示给自己建一个用户名和密码。输入密码时屏幕不显示字符，这是正常的。以后 Ubuntu 里的 <code>sudo</code> 要用这个密码。</li>
           <li>在 <strong>Ubuntu 窗口</strong>依次运行操作台里的 Ubuntu 命令。第一条装基础工具，第二条装 Nix。看到安装结束后关闭 Ubuntu，再从开始菜单打开一次。运行检查命令，看到 Nix 版本号就可以继续。</li>
         </ol>
